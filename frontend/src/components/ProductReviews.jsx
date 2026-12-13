@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Star, Image as ImageIcon, CheckCircle2, ShieldCheck, X, ThumbsUp, MessageSquare, AlertCircle, Upload } from 'lucide-react';
-import api from '../services/api';
+import api, { BACKEND_BASE_URL } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Toast from './Toast';
 
@@ -329,7 +329,7 @@ const ProductReviews = ({ productId, onRatingStatsUpdate }) => {
               {reviewImage && (
                 <div className="relative inline-block border border-slate-300 rounded-[4px] overflow-hidden group">
                   <img
-                    src={reviewImage.startsWith('http') ? reviewImage : `http://localhost:5000${reviewImage}`}
+                    src={reviewImage.startsWith('http') ? reviewImage : `${BACKEND_BASE_URL}${reviewImage}`}
                     alt="Preview"
                     className="w-12 h-12 object-cover"
                   />
@@ -418,7 +418,7 @@ const ProductReviews = ({ productId, onRatingStatsUpdate }) => {
         ) : (
           filteredReviews.map((rev) => {
             const imgSrc = rev.HinhAnh
-              ? rev.HinhAnh.startsWith('http') ? rev.HinhAnh : `http://localhost:5000${rev.HinhAnh}`
+              ? rev.HinhAnh.startsWith('http') ? rev.HinhAnh : `${BACKEND_BASE_URL}${rev.HinhAnh}`
               : null;
 
             return (

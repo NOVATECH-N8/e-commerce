@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: novatech-ecommerce-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_DIALECT
+        value: sqlite
+      - key: JWT_SECRET
+        generateValue: true
