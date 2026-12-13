@@ -1,0 +1,111 @@
+erDiagram
+    DANHMUC ||--o{ SANPHAM : "chứa (1:N)"
+    SANPHAM ||--o{ HINHANH : "có (1:N)"
+    NGUOIDUNG ||--|| GIOHANG : "sở hữu (1:1)"
+    GIOHANG ||--o{ CHITIETGIOHANG : "gồm (1:N)"
+    SANPHAM ||--o{ CHITIETGIOHANG : "được thêm (1:N)"
+    NGUOIDUNG ||--o{ DONHANG : "đặt (1:N)"
+    KHUYENMAI ||--o{ DONHANG : "áp dụng (1:N)"
+    DONHANG ||--o{ CHITIETDONHANG : "gồm (1:N)"
+    SANPHAM ||--o{ CHITIETDONHANG : "thuộc (1:N)"
+    NGUOIDUNG ||--o{ DANHGIA : "viết (1:N)"
+    SANPHAM ||--o{ DANHGIA : "nhận (1:N)"
+
+    DANHMUC {
+        INT MaDM PK
+        VARCHAR TenDM
+        TEXT MoTa
+    }
+
+    SANPHAM {
+        INT MaSP PK
+        VARCHAR TenSP
+        DECIMAL GiaBan
+        VARCHAR AnhMinhHoa
+        TEXT MoTa
+        TEXT ThongSo
+        INT SoLuongTon
+        VARCHAR TrangThai
+        INT MaDM FK
+    }
+
+    HINHANH {
+        INT MaAnh PK
+        VARCHAR DuongDan
+        VARCHAR KichThuoc
+        INT MaSP FK
+    }
+
+    NGUOIDUNG {
+        INT MaKH PK
+        VARCHAR TaiKhoan UK
+        VARCHAR MatKhau
+        VARCHAR TenKH
+        VARCHAR SDT
+        VARCHAR Email UK
+        VARCHAR VaiTro
+        VARCHAR TrangThai
+    }
+
+    GIOHANG {
+        INT MaGioHang PK
+        INT MaKH FK
+    }
+
+    CHITIETGIOHANG {
+        INT id PK
+        INT GIOHANGMaGioHang FK
+        INT SANPHAMMaSP FK
+        INT SoLuong
+    }
+
+    DONHANG {
+        INT MaDonHang PK
+        DATE NgayDatHang
+        DATETIME ThoiGianDatHang
+        DECIMAL TongTien
+        VARCHAR TrangThai
+        VARCHAR DiaChiGiaoHang
+        VARCHAR SDTNhanHang
+        TEXT GhiChu
+        VARCHAR PhuongThucThanhToan
+        VARCHAR TrangThaiThanhToan
+        DECIMAL TienGiamGia
+        INT MaKH FK
+        INT MaVoucher FK
+    }
+
+    CHITIETDONHANG {
+        INT id PK
+        INT MaDonHang FK
+        INT MaSP FK
+        DECIMAL DongGia
+        INT SoLuong
+        DECIMAL ThanhTien
+    }
+
+    DANHGIA {
+        INT MaDanhGia PK
+        INT MaSP FK
+        INT MaKH FK
+        INT SoSao
+        TEXT NoiDung
+        VARCHAR HinhAnh
+        VARCHAR TrangThai
+        DATETIME NgayDanhGia
+    }
+
+    KHUYENMAI {
+        INT MaVoucher PK
+        VARCHAR MaCode UK
+        VARCHAR MoTa
+        VARCHAR LoaiGiam
+        DECIMAL GiaTriGiam
+        DECIMAL GiaTriToiDa
+        DECIMAL DonToiThieu
+        INT SoLuong
+        DATE NgayBatDau
+        DATE NgayHetHan
+        VARCHAR TrangThai
+    }
+

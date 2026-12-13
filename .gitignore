@@ -56,3 +56,9 @@ desktop.ini
 # Uploaded media
 backend/uploads/*
 !backend/uploads/.gitkeep
+
+# n8n Local automation
+!n8n-project/.env.example
+n8n-project/.env
+n8n-project/backups/volume/
+n8n-jira-sync-*.json

@@ -1,0 +1,139 @@
+{
+  "name": "WF01B - Sync Project_Issues to Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "3 8 * * 1,5"
+            }
+          ]
+        }
+      },
+      "id": "wf01b-schedule-trigger",
+      "name": "Schedule - Mon & Fri 08:03",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf01b-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Project_Issues"
+        },
+        "returnAll": true
+      },
+      "id": "wf01b-read-issues",
+      "name": "Data Table - Read Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r && r.Issue_Key);\n\nrows.sort((a, b) => {\n  const numA = parseInt(String(a.Issue_Key).split('-')[1] || '0', 10);\n  const numB = parseInt(String(b.Issue_Key).split('-')[1] || '0', 10);\n  return numA - numB;\n});\n\nreturn rows.map((r) => ({\n  json: {\n    Issue_Key: r.Issue_Key || '',\n    Summary: r.Summary || '',\n    Issue_Type: r.Issue_Type || '',\n    Status: r.Status || '',\n    Status_Category: r.Status_Category || '',\n    Assignee_Name: r.Assignee_Name || '',\n    Labels: r.Labels || '',\n    Priority: r.Priority || '',\n    Due_Date: r.Due_Date || '',\n    Sprint_Name: r.Sprint_Name || '',\n    Updated_At: r.Updated_At || '',\n    Synced_At: r.Synced_At || ''\n  }\n}));"
+      },
+      "id": "wf01b-format-rows",
+      "name": "Code - Prepare Sheet Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1zuW8drO8P3YxrlUX7UO4D8zky-wjWgFYIdccRc8Hxxw"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Jira_Sync"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Issue_Key"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf01b-google-sheets",
+      "name": "Google Sheets - Append or Update Jira_Sync",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        980,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Mon & Fri 08:03": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Project_Issues": {
+      "main": [
+        [
+          { "node": "Code - Prepare Sheet Rows", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Prepare Sheet Rows": {
+      "main": [
+        [
+          { "node": "Google Sheets - Append or Update Jira_Sync", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

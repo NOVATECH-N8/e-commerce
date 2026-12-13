@@ -1,0 +1,154 @@
+{
+  "name": "WF05 - Assignment Monitoring",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "10 8 * * 1,5"
+            }
+          ]
+        }
+      },
+      "id": "wf05-schedule-trigger",
+      "name": "Schedule - Mon & Fri 08:10",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf05-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Project_Issues"
+        },
+        "returnAll": true
+      },
+      "id": "wf05-read-issues",
+      "name": "Data Table - Read Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf05-read-members",
+      "name": "Data Table - Read Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst JIRA_BASE_URL = 'https://quanlyduan01.atlassian.net';\nconst FROM_EMAIL = 'taolahieu1503@gmail.com';\nconst todayYmd = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);\n\nfunction escapeHtml(str) {\n  return String(str ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\n}\n\nfunction hasTeamLabel(labelsStr) {\n  if (!labelsStr) return false;\n  return String(labelsStr).split(',').map((s) => s.trim().toLowerCase()).includes('team');\n}\n\nconst issues = $('Data Table - Read Project_Issues').all().map((i) => i.json).filter((r) => r && r.Issue_Key);\nconst members = $input.all().map((i) => i.json).filter((m) => m && m.Email);\nconst leads = members.filter(\n  (m) => String(m.Role || '').toLowerCase() === 'lead' && (m.Active === true || String(m.Active).toLowerCase() === 'true')\n);\nif (leads.length === 0) return [];\n\nconst missingAssignee = [], missingDueDate = [], missingPriority = [];\nconst workloadByMember = {};\n\nfor (const issue of issues) {\n  if (String(issue.Status_Category || '').toLowerCase() === 'done') continue;\n  const isTeam = hasTeamLabel(issue.Labels);\n  const hasAssignee = Boolean(issue.Assignee_ID && String(issue.Assignee_ID).trim());\n\n  if (!hasAssignee && !isTeam) missingAssignee.push(issue);\n  if (!issue.Due_Date || !String(issue.Due_Date).trim()) missingDueDate.push(issue);\n  if (!issue.Priority || !String(issue.Priority).trim()) missingPriority.push(issue);\n\n  if (hasAssignee) {\n    const name = issue.Assignee_Name || issue.Assignee_ID;\n    workloadByMember[name] = (workloadByMember[name] || 0) + 1;\n  }\n}\n\nconst renderList = (list) => list.length > 0\n  ? `<ul>${list.map((i) => `<li><a href=\"${JIRA_BASE_URL}/browse/${encodeURIComponent(i.Issue_Key)}\" target=\"_blank\"><b>${escapeHtml(i.Issue_Key)}</b></a> — ${escapeHtml(i.Summary)} (${escapeHtml(i.Status)})</li>`).join('')}</ul>`\n  : '<p style=\"color:#2e7d32;\">Không có Issue nào thiếu trường này.</p>';\n\nconst workloadRows = Object.entries(workloadByMember)\n  .sort((a, b) => b[1] - a[1])\n  .map(([name, count]) => `<tr><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(name)}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;\"><b>${count}</b></td></tr>`)\n  .join('');\n\nconst htmlBody = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\">\n  <h3>Báo cáo Kiểm soát Phân công Công việc — ${escapeHtml(todayYmd)}</h3>\n  <h4>1. Issue chưa có Assignee (không có label team): ${missingAssignee.length}</h4>\n  ${renderList(missingAssignee)}\n  <h4>2. Issue thiếu Due Date: ${missingDueDate.length}</h4>\n  ${renderList(missingDueDate)}\n  <h4>3. Issue thiếu Priority: ${missingPriority.length}</h4>\n  ${renderList(missingPriority)}\n  <h4>4. Khối lượng công việc chưa Done theo thành viên</h4>\n  <table style=\"border-collapse:collapse;width:100%;max-width:420px;\">\n    <tr style=\"background:#f4f6fa;\"><th style=\"padding:8px;border:1px solid #ddd;text-align:left;\">Thành viên</th><th style=\"padding:8px;border:1px solid #ddd;\">Số Issue đang mở</th></tr>\n    ${workloadRows || '<tr><td colspan=\"2\" style=\"padding:8px;border:1px solid #ddd;\">Chưa có dữ liệu</td></tr>'}\n  </table>\n  <p style=\"margin-top:14px;font-size:12px;color:#666;\">Báo cáo chỉ cung cấp thông tin hỗ trợ Trưởng nhóm ra quyết định, không tự động đổi Assignee.</p>\n</div>`;\n\nreturn [{\n  json: {\n    fromEmail: FROM_EMAIL,\n    toEmail: leads.map((l) => String(l.Email).trim()).join(', '),\n    subject: `[Jira SCRUM] Kiểm soát phân công (${missingAssignee.length} chưa giao, ${missingDueDate.length} thiếu hạn) — ${todayYmd}`,\n    htmlBody\n  }\n}];"
+      },
+      "id": "wf05-analyze",
+      "name": "Code - Analyze Assignments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "wf05-send-email",
+      "name": "Send Email - Assignment Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1180,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Mon & Fri 08:10": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Project_Issues": {
+      "main": [
+        [
+          { "node": "Data Table - Read Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Team_Members": {
+      "main": [
+        [
+          { "node": "Code - Analyze Assignments", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Analyze Assignments": {
+      "main": [
+        [
+          { "node": "Send Email - Assignment Report", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

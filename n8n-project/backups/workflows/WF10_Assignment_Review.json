@@ -1,0 +1,269 @@
+{
+  "name": "WF10 - Sheet Assignment & Review Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/30 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf10-schedule-trigger",
+      "name": "Schedule - Every 30 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        140,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf10-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        140,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { tabName: 'SPRINT BACKLOG 1' } },\n  { json: { tabName: 'SPRINT BACKLOG 2' } },\n  { json: { tabName: 'SPRINT BACKLOG 3' } },\n  { json: { tabName: 'SPRINT BACKLOG 4' } },\n  { json: { tabName: 'SPRINT BACKLOG 5' } }\n];"
+      },
+      "id": "wf10-list-tabs",
+      "name": "Code - List 5 Sprint Tabs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1zuW8drO8P3YxrlUX7UO4D8zky-wjWgFYIdccRc8Hxxw"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $json.tabName }}"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "specifyRange",
+              "headerRow": 3,
+              "firstDataRow": 4
+            }
+          }
+        }
+      },
+      "id": "wf10-read-sheets",
+      "name": "Google Sheets - Read Sprint Backlogs",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "onError": "continueRegularOutput",
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf10-read-members",
+      "name": "Data Table - Read Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "returnAll": true
+      },
+      "id": "wf10-read-notif-log",
+      "name": "Data Table - Read Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1140,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst JIRA_BASE_URL = 'https://quanlyduan01.atlassian.net';\nconst SHEET_URL = 'https://docs.google.com/spreadsheets/d/1zuW8drO8P3YxrlUX7UO4D8zky-wjWgFYIdccRc8Hxxw/edit';\nconst FROM_EMAIL = 'taolahieu1503@gmail.com';\nconst todayYmd = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);\n\nfunction normalizeName(name) {\n  return String(name || '').trim().replace(/\\s+/g, ' ').toLowerCase();\n}\nfunction escapeHtml(str) {\n  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\nfunction isValidJiraKey(val) {\n  const s = String(val || '').trim();\n  return Boolean(s && s !== '-' && /^[A-Z][A-Z0-9]+-\\d+$/i.test(s));\n}\n\nconst tabList = $('Code - List 5 Sprint Tabs').all().map((i) => i.json.tabName);\nconst rawSheetItems = $('Google Sheets - Read Sprint Backlogs').all();\nconst sheetRows = rawSheetItems\n  .filter((item) => item && item.json && !item.json.error)\n  .map((item) => {\n    const pairIdx = Array.isArray(item.pairedItem) ? item.pairedItem[0]?.item : item.pairedItem?.item;\n    const tabName = tabList[pairIdx] || 'SPRINT BACKLOG';\n    return { ...item.json, _tabName: tabName };\n  });\n\nconst teamMembers = $('Data Table - Read Team_Members').all().map((i) => i.json).filter((m) => m && m.Email && (m.Active === true || String(m.Active).toLowerCase() === 'true'));\nconst notifRows = $('Data Table - Read Notification_Log').all().map((i) => i.json).filter((r) => r && r.Notification_Key);\n\nconst memberByName = new Map();\nfor (const m of teamMembers) {\n  if (m.Member_Name) memberByName.set(normalizeName(m.Member_Name), m);\n}\n\nconst sentKeys = new Set(notifRows.map((r) => String(r.Notification_Key)));\nconst buckets = new Map();\n\nfunction getBucket(member) {\n  const email = String(member.Email).trim();\n  if (!buckets.has(email)) {\n    buckets.set(email, { recipientEmail: email, recipientName: member.Member_Name || email, assignedItems: [], reviewItems: [], logEntries: [] });\n  }\n  return buckets.get(email);\n}\n\nconst lastPbiByTab = new Map();\n\nfor (let idx = 0; idx < sheetRows.length; idx += 1) {\n  const row = sheetRows[idx];\n  const tabName = String(row._tabName || 'SPRINT BACKLOG').trim();\n  const rawPbi = String(row['Product Backlog Item'] || '').trim();\n  if (rawPbi) lastPbiByTab.set(tabName, rawPbi);\n  const pbi = rawPbi || lastPbiByTab.get(tabName) || '';\n\n  const task = String(row['Sprint Task'] || '').trim();\n  if (!task) continue;\n\n  const ownerName = String(row.Owner || '').trim();\n  const reviewerName = String(row.Reviewer || '').trim();\n  const status = String(row.Status || '').trim();\n  const statusLower = status.toLowerCase();\n  const jiraKey = String(row['Jira Key'] || '').trim();\n  const hours = row['Giờ'] != null ? String(row['Giờ']).trim() : '';\n  const noteReview = String(row['Note Review'] || '').trim();\n  const rowId = isValidJiraKey(jiraKey) ? jiraKey.toUpperCase() : `ROW${row.row_number || idx + 4}`;\n\n  const isDone = statusLower === 'done' || statusLower === 'hoàn thành';\n  const isInReview = statusLower.includes('review');\n\n  if (ownerName && !isDone) {\n    const ownerMember = memberByName.get(normalizeName(ownerName));\n    if (ownerMember) {\n      const email = String(ownerMember.Email).trim();\n      const key = `SHEET_ASSIGN|${tabName}|${rowId}|${email}`;\n      if (!sentKeys.has(key)) {\n        sentKeys.add(key);\n        const b = getBucket(ownerMember);\n        b.assignedItems.push({ tabName, pbi, task, jiraKey, status: status || 'To Do', hours, reviewer: reviewerName });\n        b.logEntries.push({\n          Notification_Key: key,\n          Issue_Key: isValidJiraKey(jiraKey) ? jiraKey.toUpperCase() : `${tabName}:${rowId}`,\n          Notification_Type: 'SHEET_TASK_ASSIGNED',\n          Recipient: email\n        });\n      }\n    }\n  }\n\n  if (reviewerName && (isDone || isInReview) && !noteReview) {\n    const reviewerMember = memberByName.get(normalizeName(reviewerName));\n    if (reviewerMember) {\n      const email = String(reviewerMember.Email).trim();\n      const key = `SHEET_REVIEW|${tabName}|${rowId}|${email}`;\n      if (!sentKeys.has(key)) {\n        sentKeys.add(key);\n        const b = getBucket(reviewerMember);\n        b.reviewItems.push({ tabName, pbi, task, jiraKey, status, owner: ownerName || '-' });\n        b.logEntries.push({\n          Notification_Key: key,\n          Issue_Key: isValidJiraKey(jiraKey) ? jiraKey.toUpperCase() : `${tabName}:${rowId}`,\n          Notification_Type: 'SHEET_REVIEW_REQUEST',\n          Recipient: email\n        });\n      }\n    }\n  }\n}\n\nconst renderKey = (k) => isValidJiraKey(k) ? `<a href=\"${JIRA_BASE_URL}/browse/${encodeURIComponent(k)}\" target=\"_blank\"><b>${escapeHtml(k)}</b></a>` : '-';\n\nreturn Array.from(buckets.values()).map((b) => {\n  const parts = [];\n  let sections = '';\n  if (b.assignedItems.length > 0) {\n    parts.push(`${b.assignedItems.length} task mới`);\n    const rows = b.assignedItems.map((i) => `<tr><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.tabName)}</td><td style=\"padding:8px;border:1px solid #ddd;\">${renderKey(i.jiraKey)}</td><td style=\"padding:8px;border:1px solid #ddd;\"><b>${escapeHtml(i.pbi)}</b><br/>${escapeHtml(i.task)}</td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.status)}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;\">${escapeHtml(i.hours || '-')}</td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.reviewer || '-')}</td></tr>`).join('\\n');\n    sections += `<h4 style=\"color:#1565c0;margin-bottom:6px;\">1. Task mới được phân công cho bạn (${b.assignedItems.length})</h4><table style=\"border-collapse:collapse;width:100%;max-width:820px;margin-bottom:16px;\"><thead><tr style=\"background:#f4f6fa;text-align:left;\"><th style=\"padding:8px;border:1px solid #ddd;\">Sprint</th><th style=\"padding:8px;border:1px solid #ddd;\">Jira</th><th style=\"padding:8px;border:1px solid #ddd;\">Công việc</th><th style=\"padding:8px;border:1px solid #ddd;\">Trạng thái</th><th style=\"padding:8px;border:1px solid #ddd;\">Giờ</th><th style=\"padding:8px;border:1px solid #ddd;\">Người Review</th></tr></thead><tbody>${rows}</tbody></table>`;\n  }\n  if (b.reviewItems.length > 0) {\n    parts.push(`${b.reviewItems.length} task chờ review`);\n    const rows = b.reviewItems.map((i) => `<tr><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.tabName)}</td><td style=\"padding:8px;border:1px solid #ddd;\">${renderKey(i.jiraKey)}</td><td style=\"padding:8px;border:1px solid #ddd;\"><b>${escapeHtml(i.pbi)}</b><br/>${escapeHtml(i.task)}</td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.owner)}</td><td style=\"padding:8px;border:1px solid #ddd;color:#2e7d32;font-weight:600;\">${escapeHtml(i.status)}</td></tr>`).join('\\n');\n    sections += `<h4 style=\"color:#e65100;margin-bottom:6px;\">2. Task đã hoàn thành — mời bạn vào Review (${b.reviewItems.length})</h4><table style=\"border-collapse:collapse;width:100%;max-width:820px;margin-bottom:16px;\"><thead><tr style=\"background:#f4f6fa;text-align:left;\"><th style=\"padding:8px;border:1px solid #ddd;\">Sprint</th><th style=\"padding:8px;border:1px solid #ddd;\">Jira</th><th style=\"padding:8px;border:1px solid #ddd;\">Công việc</th><th style=\"padding:8px;border:1px solid #ddd;\">Người làm (Owner)</th><th style=\"padding:8px;border:1px solid #ddd;\">Trạng thái</th></tr></thead><tbody>${rows}</tbody></table>`;\n  }\n  return {\n    json: {\n      fromEmail: FROM_EMAIL,\n      recipientEmail: b.recipientEmail,\n      subject: `[N8_Plan] Thông báo công việc (${parts.join(', ')}) — ${todayYmd}`,\n      htmlBody: `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\"><p>Chào <b>${escapeHtml(b.recipientName)}</b>,</p><p>Hệ thống tự động cập nhật từ bảng phân công <b>N8_Plan</b> ngày <b>${escapeHtml(todayYmd)}</b>:</p>${sections}<p style=\"margin-top:12px;\"><a href=\"${SHEET_URL}\" target=\"_blank\">Mở Google Sheet N8_Plan để cập nhật / ghi Note Review</a></p></div>`,\n      logEntries: b.logEntries\n    }\n  };\n});"
+      },
+      "id": "wf10-evaluate",
+      "name": "Code - Evaluate Assignments & Reviews",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.recipientEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "wf10-send-email",
+      "name": "Send Email - Assignment & Review",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst sentAt = new Date(Date.now() + VN_OFFSET_MS).toISOString().replace('Z', '+07:00');\nconst mails = $('Code - Evaluate Assignments & Reviews').all().map((i) => i.json);\nconst rows = [];\nfor (const m of mails) {\n  for (const e of m.logEntries || []) {\n    rows.push({ json: { Notification_Key: e.Notification_Key, Issue_Key: e.Issue_Key, Notification_Type: e.Notification_Type, Recipient: e.Recipient, Sent_At: sentAt, Result: 'SENT' } });\n  }\n}\nreturn rows;"
+      },
+      "id": "wf10-flatten-logs",
+      "name": "Code - Flatten Sent Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf10-insert-log",
+      "name": "Data Table - Insert Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2160,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Every 30 Minutes": {
+      "main": [
+        [
+          { "node": "Code - List 5 Sprint Tabs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Code - List 5 Sprint Tabs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - List 5 Sprint Tabs": {
+      "main": [
+        [
+          { "node": "Google Sheets - Read Sprint Backlogs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Google Sheets - Read Sprint Backlogs": {
+      "main": [
+        [
+          { "node": "Data Table - Read Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Team_Members": {
+      "main": [
+        [
+          { "node": "Data Table - Read Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Notification_Log": {
+      "main": [
+        [
+          { "node": "Code - Evaluate Assignments & Reviews", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Evaluate Assignments & Reviews": {
+      "main": [
+        [
+          { "node": "Send Email - Assignment & Review", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Send Email - Assignment & Review": {
+      "main": [
+        [
+          { "node": "Code - Flatten Sent Logs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Flatten Sent Logs": {
+      "main": [
+        [
+          { "node": "Data Table - Insert Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

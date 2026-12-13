@@ -1,0 +1,173 @@
+{
+  "name": "WF09 - Workflow Error Monitoring",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "wf09-error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json || {};\nconst workflowId = input.workflow?.id ? String(input.workflow.id) : '';\nconst workflowName = input.workflow?.name || 'Unknown Workflow';\nconst executionId = input.execution?.id ? String(input.execution.id) : '';\nconst nodeName = input.execution?.lastNodeExecuted || input.execution?.error?.node?.name || 'Unknown Node';\nconst errorMessage =\n  input.execution?.error?.message ||\n  input.execution?.error?.description ||\n  'Unknown error';\n\nconst now = new Date();\nconst vnOffsetMs = 7 * 60 * 60 * 1000;\nconst vnDate = new Date(now.getTime() + vnOffsetMs);\nconst createdAt = vnDate.toISOString().replace('Z', '+07:00');\n\nconst base = 'http://localhost:5678';\nconst executionUrl = workflowId && executionId ? `${base}/workflow/${workflowId}/executions/${executionId}` : base;\n\nreturn [\n  {\n    json: {\n      Workflow_Name: workflowName,\n      Execution_ID: executionId,\n      Node_Name: nodeName,\n      Error_Message: String(errorMessage),\n      Created_At: createdAt,\n      Resolved_Status: 'OPEN',\n      Execution_URL: executionUrl\n    }\n  }\n];"
+      },
+      "id": "wf09-normalize-error",
+      "name": "Code - Normalize Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Workflow_Error_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf09-insert-error-log",
+      "name": "Data Table - Insert Workflow_Error_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf09-get-team-members",
+      "name": "Data Table - Get Lead Email",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $('Code - Normalize Error').first().json;\nconst members = $input.all().map((item) => item.json);\n\nconst leads = members.filter(\n  (m) =>\n    m &&\n    m.Email &&\n    String(m.Role || '').toLowerCase() === 'lead' &&\n    (m.Active === true || String(m.Active).toLowerCase() === 'true')\n);\n\nif (leads.length === 0) {\n  return [];\n}\n\nfunction escapeHtml(str) {\n  return String(str ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\n}\n\nconst toEmail = leads.map((l) => String(l.Email).trim()).join(', ');\nconst subject = `[n8n ERROR] ${err.Workflow_Name} — Execution #${err.Execution_ID || 'N/A'}`;\nconst html = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\">\n  <h3 style=\"color:#d70018;margin-bottom:8px;\">Cảnh báo lỗi Workflow n8n Local</h3>\n  <table style=\"border-collapse:collapse;width:100%;max-width:680px;\">\n    <tr><td style=\"padding:8px;border:1px solid #ddd;background:#f4f6fa;width:160px;\"><b>Workflow</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(err.Workflow_Name)}</td></tr>\n    <tr><td style=\"padding:8px;border:1px solid #ddd;background:#f4f6fa;\"><b>Execution ID</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(err.Execution_ID)}</td></tr>\n    <tr><td style=\"padding:8px;border:1px solid #ddd;background:#f4f6fa;\"><b>Node lỗi</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(err.Node_Name)}</td></tr>\n    <tr><td style=\"padding:8px;border:1px solid #ddd;background:#f4f6fa;\"><b>Thông báo lỗi</b></td><td style=\"padding:8px;border:1px solid #ddd;color:#d70018;\">${escapeHtml(err.Error_Message)}</td></tr>\n    <tr><td style=\"padding:8px;border:1px solid #ddd;background:#f4f6fa;\"><b>Thời điểm</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(err.Created_At)}</td></tr>\n  </table>\n  <p style=\"margin-top:14px;\"><a href=\"${escapeHtml(err.Execution_URL)}\" target=\"_blank\">Mở Execution trên n8n Local</a></p>\n</div>`;\n\nreturn [\n  {\n    json: {\n      fromEmail: 'taolahieu1503@gmail.com',\n      toEmail,\n      subject,\n      html\n    }\n  }\n];"
+      },
+      "id": "wf09-build-email",
+      "name": "Code - Prepare Alert Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "wf09-send-email",
+      "name": "Send Email - Alert Lead",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1400,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code - Normalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Normalize Error": {
+      "main": [
+        [
+          {
+            "node": "Data Table - Insert Workflow_Error_Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Table - Insert Workflow_Error_Log": {
+      "main": [
+        [
+          {
+            "node": "Data Table - Get Lead Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Table - Get Lead Email": {
+      "main": [
+        [
+          {
+            "node": "Code - Prepare Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Prepare Alert Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email - Alert Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
+

@@ -1,0 +1,236 @@
+{
+  "name": "WF06 - Stalled Issue Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "15 8 * * 1,5"
+            }
+          ]
+        }
+      },
+      "id": "wf06-schedule-trigger",
+      "name": "Schedule - Mon & Fri 08:15",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf06-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Project_Issues"
+        },
+        "returnAll": true
+      },
+      "id": "wf06-read-issues",
+      "name": "Data Table - Read Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf06-read-members",
+      "name": "Data Table - Read Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "returnAll": true
+      },
+      "id": "wf06-read-notif-log",
+      "name": "Data Table - Read Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst MS_PER_DAY = 24 * 60 * 60 * 1000;\nconst JIRA_BASE_URL = 'https://quanlyduan01.atlassian.net';\nconst FROM_EMAIL = 'taolahieu1503@gmail.com';\nconst todayYmd = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);\n\nfunction escapeHtml(str) {\n  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\nfunction hasLabel(labelsStr, target) {\n  if (!labelsStr) return false;\n  return String(labelsStr).split(',').map((s) => s.trim().toLowerCase()).includes(target.toLowerCase());\n}\nfunction toVnYmd(dateStr) {\n  if (!dateStr) return null;\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(String(dateStr).trim())) return String(dateStr).trim();\n  const parsed = new Date(dateStr);\n  if (Number.isNaN(parsed.getTime())) return null;\n  return new Date(parsed.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);\n}\nfunction parseYmdUtc(ymd) {\n  if (!ymd || !/^\\d{4}-\\d{2}-\\d{2}/.test(String(ymd))) return null;\n  const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number);\n  return Date.UTC(y, m - 1, d);\n}\nfunction countBusinessDays(fromDateStr, toYmdStr) {\n  const startUtc = parseYmdUtc(toVnYmd(fromDateStr));\n  const endUtc = parseYmdUtc(toYmdStr);\n  if (startUtc === null || endUtc === null || endUtc <= startUtc) return 0;\n  let count = 0;\n  for (let t = startUtc + MS_PER_DAY; t <= endUtc; t += MS_PER_DAY) {\n    const day = new Date(t).getUTCDay();\n    if (day !== 0 && day !== 6) count += 1;\n  }\n  return count;\n}\n\nconst issues = $('Data Table - Read Project_Issues').all().map((i) => i.json).filter((r) => r && r.Issue_Key);\nconst members = $('Data Table - Read Team_Members').all().map((i) => i.json).filter((m) => m && m.Email);\nconst notifRows = $('Data Table - Read Notification_Log').all().map((i) => i.json).filter((r) => r && r.Notification_Key);\n\nconst activeLeads = members.filter(\n  (m) => String(m.Role || '').toLowerCase() === 'lead' && (m.Active === true || String(m.Active).toLowerCase() === 'true')\n);\nif (activeLeads.length === 0) return [];\n\nconst sentKeys = new Set(notifRows.map((r) => String(r.Notification_Key)));\nconst output = [];\n\nfor (const lead of activeLeads) {\n  const email = String(lead.Email).trim();\n  const items = [];\n  const logEntries = [];\n\n  for (const issue of issues) {\n    if (String(issue.Status_Category || '').toLowerCase() === 'done') continue;\n    const isBlocked = String(issue.Status || '').toLowerCase().includes('blocked') || hasLabel(issue.Labels, 'blocked');\n    const dueYmd = issue.Due_Date ? String(issue.Due_Date).slice(0, 10) : '';\n    const isOverdue = Boolean(dueYmd && dueYmd < todayYmd);\n    const businessDays = countBusinessDays(issue.Updated_At, todayYmd);\n\n    let type = null, badge = '', color = '#1565c0';\n    if (isBlocked || isOverdue) {\n      type = 'STALLED_HIGH';\n      badge = isBlocked && isOverdue ? 'Cảnh báo cao (Blocked + Quá hạn)' : isBlocked ? 'Cảnh báo cao (Blocked)' : 'Cảnh báo cao (Quá hạn)';\n      color = '#d70018';\n    } else if (businessDays > 4) {\n      type = 'STALLED_WARN';\n      badge = `Cảnh báo (${businessDays} ngày làm việc không cập nhật)`;\n      color = '#e65100';\n    } else if (businessDays > 2) {\n      type = 'STALLED_WATCH';\n      badge = `Theo dõi (${businessDays} ngày làm việc không cập nhật)`;\n      color = '#1565c0';\n    }\n    if (!type) continue;\n\n    const key = `${issue.Issue_Key}|${type}|${todayYmd}|${email}`;\n    if (sentKeys.has(key)) continue;\n    sentKeys.add(key);\n\n    items.push({ issueKey: issue.Issue_Key, summary: issue.Summary || '', assignee: issue.Assignee_Name || 'Chưa phân công', status: issue.Status || '', badge, color });\n    logEntries.push({ Notification_Key: key, Issue_Key: issue.Issue_Key, Notification_Type: type, Recipient: email });\n  }\n\n  if (items.length > 0) {\n    const rows = items.map((i) => `<tr>\n      <td style=\"padding:8px;border:1px solid #ddd;\"><a href=\"${JIRA_BASE_URL}/browse/${encodeURIComponent(i.issueKey)}\" target=\"_blank\"><b>${escapeHtml(i.issueKey)}</b></a></td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.summary)}</td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.assignee)}</td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.status)}</td>\n      <td style=\"padding:8px;border:1px solid #ddd;color:${i.color};font-weight:600;\">${escapeHtml(i.badge)}</td>\n    </tr>`).join('\\n');\n\n    output.push({\n      json: {\n        fromEmail: FROM_EMAIL,\n        recipientEmail: email,\n        subject: `[Jira SCRUM] Cảnh báo công việc đình trệ (${items.length} Issue) — ${todayYmd}`,\n        htmlBody: `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\">\n          <h3>Cảnh báo Công việc có Nguy cơ Đình trệ — ${escapeHtml(todayYmd)}</h3>\n          <p>Ngưỡng áp dụng: >2 ngày làm việc (Theo dõi), >4 ngày làm việc (Cảnh báo), Blocked/Quá hạn (Cảnh báo cao) — đã loại trừ Thứ 7 & Chủ nhật.</p>\n          <table style=\"border-collapse:collapse;width:100%;max-width:780px;\">\n            <thead><tr style=\"background:#f4f6fa;text-align:left;\"><th style=\"padding:8px;border:1px solid #ddd;\">Issue</th><th style=\"padding:8px;border:1px solid #ddd;\">Công việc</th><th style=\"padding:8px;border:1px solid #ddd;\">Assignee</th><th style=\"padding:8px;border:1px solid #ddd;\">Trạng thái</th><th style=\"padding:8px;border:1px solid #ddd;\">Mức cảnh báo</th></tr></thead>\n            <tbody>${rows}</tbody>\n          </table>\n        </div>`,\n        logEntries\n      }\n    });\n  }\n}\n\nreturn output;"
+      },
+      "id": "wf06-evaluate",
+      "name": "Code - Evaluate Stalled Issues",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.recipientEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "wf06-send-email",
+      "name": "Send Email - Stalled Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst sentAt = new Date(Date.now() + VN_OFFSET_MS).toISOString().replace('Z', '+07:00');\nconst alerts = $('Code - Evaluate Stalled Issues').all().map((i) => i.json);\nconst rows = [];\nfor (const a of alerts) {\n  for (const e of a.logEntries || []) {\n    rows.push({ json: { Notification_Key: e.Notification_Key, Issue_Key: e.Issue_Key, Notification_Type: e.Notification_Type, Recipient: e.Recipient, Sent_At: sentAt, Result: 'SENT' } });\n  }\n}\nreturn rows;"
+      },
+      "id": "wf06-flatten-logs",
+      "name": "Code - Flatten Stalled Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf06-insert-log",
+      "name": "Data Table - Insert Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Mon & Fri 08:15": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Project_Issues": {
+      "main": [
+        [
+          { "node": "Data Table - Read Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Team_Members": {
+      "main": [
+        [
+          { "node": "Data Table - Read Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Notification_Log": {
+      "main": [
+        [
+          { "node": "Code - Evaluate Stalled Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Evaluate Stalled Issues": {
+      "main": [
+        [
+          { "node": "Send Email - Stalled Alert", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Send Email - Stalled Alert": {
+      "main": [
+        [
+          { "node": "Code - Flatten Stalled Logs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Flatten Stalled Logs": {
+      "main": [
+        [
+          { "node": "Data Table - Insert Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

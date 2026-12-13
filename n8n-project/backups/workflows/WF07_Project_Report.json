@@ -1,0 +1,154 @@
+{
+  "name": "WF07 - Project Report Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 17 * * 5"
+            }
+          ]
+        }
+      },
+      "id": "wf07-schedule-trigger",
+      "name": "Schedule - Friday 17:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf07-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Project_Issues"
+        },
+        "returnAll": true
+      },
+      "id": "wf07-read-issues",
+      "name": "Data Table - Read Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf07-read-members",
+      "name": "Data Table - Read Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst JIRA_BASE_URL = 'https://quanlyduan01.atlassian.net';\nconst FROM_EMAIL = 'taolahieu1503@gmail.com';\nconst todayYmd = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);\n\nfunction escapeHtml(str) {\n  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nconst issues = $('Data Table - Read Project_Issues').all().map((i) => i.json).filter((r) => r && r.Issue_Key);\nconst members = $input.all().map((i) => i.json).filter((m) => m && m.Email && (m.Active === true || String(m.Active).toLowerCase() === 'true'));\nif (members.length === 0) return [];\n\nlet total = 0, done = 0, inProgress = 0, toDo = 0, overdue = 0;\nconst byMember = {};\nconst overdueIssues = [];\n\nfor (const issue of issues) {\n  total += 1;\n  const cat = String(issue.Status_Category || '').toLowerCase();\n  const member = issue.Assignee_Name || 'Chưa phân công';\n  if (!byMember[member]) byMember[member] = { total: 0, done: 0, inProgress: 0, toDo: 0, overdue: 0 };\n  byMember[member].total += 1;\n\n  if (cat === 'done') { done += 1; byMember[member].done += 1; }\n  else {\n    if (cat === 'in progress') { inProgress += 1; byMember[member].inProgress += 1; }\n    else { toDo += 1; byMember[member].toDo += 1; }\n    const dueYmd = issue.Due_Date ? String(issue.Due_Date).slice(0, 10) : '';\n    if (dueYmd && dueYmd < todayYmd) {\n      overdue += 1;\n      byMember[member].overdue += 1;\n      overdueIssues.push(issue);\n    }\n  }\n}\n\nconst completionRate = total > 0 ? Math.round((done / total) * 1000) / 10 : 0;\nconst memberRows = Object.entries(byMember)\n  .sort((a, b) => b[1].total - a[1].total)\n  .map(([name, s]) => `<tr><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(name)}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;\">${s.total}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;color:#2e7d32;\"><b>${s.done}</b></td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;\">${s.inProgress}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;\">${s.toDo}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;color:#d70018;\">${s.overdue}</td></tr>`)\n  .join('\\n');\n\nconst overdueRows = overdueIssues.length > 0\n  ? overdueIssues.slice(0, 20).map((i) => `<li><a href=\"${JIRA_BASE_URL}/browse/${encodeURIComponent(i.Issue_Key)}\" target=\"_blank\"><b>${escapeHtml(i.Issue_Key)}</b></a> — ${escapeHtml(i.Summary)} (${escapeHtml(i.Assignee_Name || 'Chưa giao')}, hạn ${escapeHtml(i.Due_Date)})</li>`).join('')\n  : '<li style=\"color:#2e7d32;\">Không có Issue quá hạn.</li>';\n\nconst htmlBody = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\">\n  <h3>Báo cáo Tổng hợp Dự án Jira SCRUM — Tuần kết thúc ${escapeHtml(todayYmd)}</h3>\n  <p><b>Tổng tiến độ: ${completionRate}%</b> (${done}/${total} Issues hoàn thành)</p>\n  <table style=\"border-collapse:collapse;width:100%;max-width:540px;margin-bottom:16px;\">\n    <tr style=\"background:#f4f6fa;\"><th style=\"padding:8px;border:1px solid #ddd;\">Tổng</th><th style=\"padding:8px;border:1px solid #ddd;\">Done</th><th style=\"padding:8px;border:1px solid #ddd;\">In Progress</th><th style=\"padding:8px;border:1px solid #ddd;\">To Do</th><th style=\"padding:8px;border:1px solid #ddd;\">Quá hạn</th></tr>\n    <tr style=\"text-align:center;\"><td style=\"padding:8px;border:1px solid #ddd;\"><b>${total}</b></td><td style=\"padding:8px;border:1px solid #ddd;color:#2e7d32;\"><b>${done}</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${inProgress}</td><td style=\"padding:8px;border:1px solid #ddd;\">${toDo}</td><td style=\"padding:8px;border:1px solid #ddd;color:#d70018;\"><b>${overdue}</b></td></tr>\n  </table>\n  <h4>Công việc theo từng thành viên</h4>\n  <table style=\"border-collapse:collapse;width:100%;max-width:680px;margin-bottom:16px;\">\n    <tr style=\"background:#f4f6fa;\"><th style=\"padding:8px;border:1px solid #ddd;text-align:left;\">Thành viên</th><th style=\"padding:8px;border:1px solid #ddd;\">Tổng</th><th style=\"padding:8px;border:1px solid #ddd;\">Done</th><th style=\"padding:8px;border:1px solid #ddd;\">In Progress</th><th style=\"padding:8px;border:1px solid #ddd;\">To Do</th><th style=\"padding:8px;border:1px solid #ddd;\">Quá hạn</th></tr>\n    ${memberRows}\n  </table>\n  <h4>Vấn đề cần chú ý (Quá hạn)</h4>\n  <ul>${overdueRows}</ul>\n  <p style=\"margin-top:14px;\">\n    <a href=\"${JIRA_BASE_URL}/jira/software/projects/SCRUM/boards/1\" target=\"_blank\">Mở Jira Board</a> |\n    <a href=\"https://docs.google.com/spreadsheets/d/1zuW8drO8P3YxrlUX7UO4D8zky-wjWgFYIdccRc8Hxxw/edit\" target=\"_blank\">Mở Google Sheet Kế hoạch</a>\n  </p>\n</div>`;\n\nreturn [{\n  json: {\n    fromEmail: FROM_EMAIL,\n    toEmail: members.map((m) => String(m.Email).trim()).join(', '),\n    subject: `[Jira SCRUM] Báo cáo Tổng hợp Dự án (${completionRate}%) — ${todayYmd}`,\n    htmlBody\n  }\n}];"
+      },
+      "id": "wf07-build-report",
+      "name": "Code - Build Weekly Project Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "wf07-send-email",
+      "name": "Send Email - Weekly Project Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1180,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Friday 17:00": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Project_Issues": {
+      "main": [
+        [
+          { "node": "Data Table - Read Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Team_Members": {
+      "main": [
+        [
+          { "node": "Code - Build Weekly Project Report", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Build Weekly Project Report": {
+      "main": [
+        [
+          { "node": "Send Email - Weekly Project Report", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

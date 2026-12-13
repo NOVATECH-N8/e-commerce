@@ -1,0 +1,257 @@
+{
+  "name": "WF04 - GitHub Jira Integration (Polling)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "wf04-schedule-trigger",
+      "name": "Schedule - Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf04-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/NOVATECH-N8/e-commerce/pulls?state=all&sort=updated&direction=desc&per_page=30",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            },
+            {
+              "name": "User-Agent",
+              "value": "n8n-jira-local"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf04-github-prs",
+      "name": "HTTP Request - List GitHub PRs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Project_Issues"
+        },
+        "returnAll": true
+      },
+      "id": "wf04-read-issues",
+      "name": "Data Table - Read Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "returnAll": true
+      },
+      "id": "wf04-read-notif-log",
+      "name": "Data Table - Read Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const PROJECT_KEY = 'SCRUM';\n\nfunction extractIssueKey(branchName, prTitle) {\n  const regex = new RegExp(`\\\\b(${PROJECT_KEY}-\\\\d+)\\\\b`, 'i');\n  for (const source of [branchName, prTitle]) {\n    if (!source) continue;\n    const match = String(source).match(regex);\n    if (match) return match[1].toUpperCase();\n  }\n  return null;\n}\n\nfunction buildAdfPrComment(pr, eventState) {\n  const statusLabel = eventState === 'MERGED' ? 'Đã Merge Pull Request' : 'Đã mở Pull Request';\n  const branch = pr.head?.ref || '';\n  const author = pr.user?.login || 'unknown';\n  const prUrl = pr.html_url || '';\n  return {\n    body: {\n      type: 'doc',\n      version: 1,\n      content: [\n        {\n          type: 'paragraph',\n          content: [\n            { type: 'text', text: `[GitHub] ${statusLabel} #${pr.number}: `, marks: [{ type: 'strong' }] },\n            { type: 'text', text: pr.title || '' }\n          ]\n        },\n        {\n          type: 'paragraph',\n          content: [\n            { type: 'text', text: `Nhánh: ${branch} | Tác giả: ${author} | Liên kết: ` },\n            { type: 'text', text: prUrl, marks: [{ type: 'link', attrs: { href: prUrl } }] }\n          ]\n        }\n      ]\n    }\n  };\n}\n\nconst prs = $('HTTP Request - List GitHub PRs').all().map((i) => i.json).filter((p) => p && p.number);\nconst issueRows = $('Data Table - Read Project_Issues').all().map((i) => i.json).filter((r) => r && r.Issue_Key);\nconst notifRows = $('Data Table - Read Notification_Log').all().map((i) => i.json).filter((r) => r && r.Notification_Key);\n\nconst existingKeys = new Set(issueRows.map((r) => String(r.Issue_Key).toUpperCase()));\nconst sentKeys = new Set(notifRows.map((r) => String(r.Notification_Key)));\nconst actions = [];\n\nfor (const pr of prs) {\n  const issueKey = extractIssueKey(pr.head?.ref, pr.title);\n  if (!issueKey || !existingKeys.has(issueKey)) continue;\n\n  const eventState = pr.merged_at ? 'MERGED' : pr.state === 'open' ? 'OPENED' : null;\n  if (!eventState) continue;\n\n  const notificationKey = `GH_PR#${pr.number}|${eventState}|${issueKey}`;\n  if (sentKeys.has(notificationKey)) continue;\n  sentKeys.add(notificationKey);\n\n  actions.push({\n    json: {\n      issueKey,\n      prNumber: pr.number,\n      eventState,\n      notificationKey,\n      prUrl: pr.html_url || '',\n      commentBody: buildAdfPrComment(pr, eventState)\n    }\n  });\n}\n\nreturn actions;"
+      },
+      "id": "wf04-match-prs",
+      "name": "Code - Match PRs & Build Jira Comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://quanlyduan01.atlassian.net/rest/api/3/issue/{{ $json.issueKey }}/comment",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.commentBody) }}",
+        "options": {}
+      },
+      "id": "wf04-add-jira-comment",
+      "name": "HTTP Request - Add Jira Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst sentAt = new Date(Date.now() + VN_OFFSET_MS).toISOString().replace('Z', '+07:00');\nconst actions = $('Code - Match PRs & Build Jira Comments').all().map((i) => i.json);\nreturn actions.map((a) => ({\n  json: {\n    Notification_Key: a.notificationKey,\n    Issue_Key: a.issueKey,\n    Notification_Type: `GITHUB_PR_${a.eventState}`,\n    Recipient: 'Jira Comment',\n    Sent_At: sentAt,\n    Result: 'SENT'\n  }\n}));"
+      },
+      "id": "wf04-prepare-log",
+      "name": "Code - Prepare PR Comment Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf04-insert-log",
+      "name": "Data Table - Insert Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Every 15 Minutes": {
+      "main": [
+        [
+          { "node": "HTTP Request - List GitHub PRs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "HTTP Request - List GitHub PRs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "HTTP Request - List GitHub PRs": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Project_Issues": {
+      "main": [
+        [
+          { "node": "Data Table - Read Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Notification_Log": {
+      "main": [
+        [
+          { "node": "Code - Match PRs & Build Jira Comments", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Match PRs & Build Jira Comments": {
+      "main": [
+        [
+          { "node": "HTTP Request - Add Jira Comment", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "HTTP Request - Add Jira Comment": {
+      "main": [
+        [
+          { "node": "Code - Prepare PR Comment Logs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Prepare PR Comment Logs": {
+      "main": [
+        [
+          { "node": "Data Table - Insert Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

@@ -1,0 +1,236 @@
+{
+  "name": "WF02 - Deadline Reminder (Email Digest)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "5 8 * * 1,5"
+            }
+          ]
+        }
+      },
+      "id": "wf02-schedule-trigger",
+      "name": "Schedule - Mon & Fri 08:05",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf02-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Project_Issues"
+        },
+        "returnAll": true
+      },
+      "id": "wf02-read-issues",
+      "name": "Data Table - Read Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf02-read-members",
+      "name": "Data Table - Read Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "returnAll": true
+      },
+      "id": "wf02-read-notif-log",
+      "name": "Data Table - Read Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const MS_PER_DAY = 24 * 60 * 60 * 1000;\nconst VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst JIRA_BASE_URL = 'https://quanlyduan01.atlassian.net';\nconst FROM_EMAIL = 'taolahieu1503@gmail.com';\n\nconst vnNow = new Date(Date.now() + VN_OFFSET_MS);\nconst todayYmd = vnNow.toISOString().slice(0, 10);\n\nfunction parseYmdUtc(ymd) {\n  if (!ymd || !/^\\d{4}-\\d{2}-\\d{2}/.test(String(ymd))) return null;\n  const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number);\n  return Date.UTC(y, m - 1, d);\n}\n\nfunction hasTeamLabel(labelsStr) {\n  if (!labelsStr) return false;\n  return String(labelsStr)\n    .split(',')\n    .map((s) => s.trim().toLowerCase())\n    .includes('team');\n}\n\nfunction escapeHtml(str) {\n  return String(str ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\n}\n\nfunction classifyDueType(dueDate, todayUtc) {\n  const dueUtc = parseYmdUtc(dueDate);\n  if (dueUtc === null) return null;\n  const diffDays = Math.round((dueUtc - todayUtc) / MS_PER_DAY);\n  if (diffDays < 0) return { type: 'OVERDUE', label: `Quá hạn ${Math.abs(diffDays)} ngày`, color: '#d70018' };\n  if (diffDays <= 1) return { type: 'DUE_1D', label: diffDays === 0 ? 'Hạn hôm nay' : 'Còn 1 ngày', color: '#e65100' };\n  if (diffDays <= 3) return { type: 'DUE_3D', label: `Còn ${diffDays} ngày`, color: '#1565c0' };\n  return null;\n}\n\nfunction buildHtmlDigest(recipientName, ymd, items) {\n  const rows = items\n    .map((item) => {\n      const link = `${JIRA_BASE_URL}/browse/${encodeURIComponent(item.issueKey)}`;\n      const scopeTag = item.scope === 'TEAM' ? ' [Cả nhóm]' : '';\n      return `<tr>\n        <td style=\"padding:8px;border:1px solid #ddd;\"><a href=\"${link}\" target=\"_blank\"><b>${escapeHtml(item.issueKey)}</b></a></td>\n        <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(item.summary)}${scopeTag}</td>\n        <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(item.status)}</td>\n        <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(item.dueDate || 'Chưa có')}</td>\n        <td style=\"padding:8px;border:1px solid #ddd;color:${item.color};font-weight:600;\">${escapeHtml(item.badge)}</td>\n      </tr>`;\n    })\n    .join('\\n');\n\n  return `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\">\n    <p>Chào <b>${escapeHtml(recipientName)}</b>,</p>\n    <p>Dưới đây là danh sách công việc Jira cần chú ý ngày <b>${escapeHtml(ymd)}</b>:</p>\n    <table style=\"border-collapse:collapse;width:100%;max-width:760px;\">\n      <thead>\n        <tr style=\"background:#f4f6fa;text-align:left;\">\n          <th style=\"padding:8px;border:1px solid #ddd;\">Issue</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Công việc</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Trạng thái</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Hạn</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Cảnh báo</th>\n        </tr>\n      </thead>\n      <tbody>${rows}</tbody>\n    </table>\n    <p style=\"margin-top:16px;font-size:12px;color:#666;\">Email tự động gửi từ hệ thống n8n Local + Jira (Project SCRUM).</p>\n  </div>`;\n}\n\nconst issues = $('Data Table - Read Project_Issues').all().map((i) => i.json).filter((r) => r && r.Issue_Key);\nconst teamMembers = $('Data Table - Read Team_Members').all().map((i) => i.json).filter((r) => r && r.Email);\nconst notifRows = $('Data Table - Read Notification_Log').all().map((i) => i.json).filter((r) => r && r.Notification_Key);\n\nconst todayUtc = parseYmdUtc(todayYmd);\nconst activeMembers = teamMembers.filter(\n  (m) => m.Active === true || String(m.Active).toLowerCase() === 'true'\n);\nconst memberByAssigneeId = new Map(activeMembers.map((m) => [String(m.Assignee_ID), m]));\nconst leads = activeMembers.filter((m) => String(m.Role || '').toLowerCase() === 'lead');\nconst sentKeys = new Set(notifRows.map((r) => String(r.Notification_Key)));\n\nconst buckets = new Map();\n\nfunction enqueue(member, issue, notificationType, badge, color, scope) {\n  const email = String(member.Email).trim();\n  const notificationKey = `${issue.Issue_Key}|${notificationType}|${todayYmd}|${email}`;\n  if (sentKeys.has(notificationKey)) return;\n  sentKeys.add(notificationKey);\n\n  if (!buckets.has(email)) {\n    buckets.set(email, {\n      recipientEmail: email,\n      recipientName: member.Member_Name || email,\n      items: [],\n      logEntries: []\n    });\n  }\n  const bucket = buckets.get(email);\n  bucket.items.push({\n    issueKey: issue.Issue_Key,\n    summary: issue.Summary,\n    status: issue.Status || '',\n    dueDate: issue.Due_Date || '',\n    notificationType,\n    badge,\n    color,\n    scope\n  });\n  bucket.logEntries.push({\n    Notification_Key: notificationKey,\n    Issue_Key: issue.Issue_Key,\n    Notification_Type: notificationType,\n    Recipient: email\n  });\n}\n\nfor (const issue of issues) {\n  if (String(issue.Status_Category || '').toLowerCase() === 'done') continue;\n\n  const isTeamTask = hasTeamLabel(issue.Labels);\n  const hasAssignee = Boolean(issue.Assignee_ID && String(issue.Assignee_ID).trim());\n\n  if (!isTeamTask && !hasAssignee) {\n    for (const lead of leads) {\n      enqueue(lead, issue, 'UNASSIGNED', 'Chưa phân công', '#6a1b9a', 'LEAD');\n    }\n    continue;\n  }\n\n  const dueInfo = classifyDueType(issue.Due_Date, todayUtc);\n  if (!dueInfo) continue;\n\n  if (isTeamTask) {\n    for (const member of activeMembers) {\n      enqueue(member, issue, dueInfo.type, dueInfo.label, dueInfo.color, 'TEAM');\n    }\n  } else {\n    const target = memberByAssigneeId.get(String(issue.Assignee_ID));\n    if (target) {\n      enqueue(target, issue, dueInfo.type, dueInfo.label, dueInfo.color, 'PERSONAL');\n    } else {\n      for (const lead of leads) {\n        enqueue(lead, issue, dueInfo.type, `${dueInfo.label} (Chưa có email Assignee)`, dueInfo.color, 'LEAD');\n      }\n    }\n  }\n}\n\nreturn Array.from(buckets.values()).map((b) => ({\n  json: {\n    fromEmail: FROM_EMAIL,\n    recipientEmail: b.recipientEmail,\n    recipientName: b.recipientName,\n    subject: `[Jira SCRUM] Nhắc hạn công việc (${b.items.length} mục) — ${todayYmd}`,\n    htmlBody: buildHtmlDigest(b.recipientName, todayYmd, b.items),\n    logEntries: b.logEntries\n  }\n}));"
+      },
+      "id": "wf02-evaluate-reminders",
+      "name": "Code - Evaluate Reminders & Build Digests",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.recipientEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "wf02-send-email",
+      "name": "Send Email - Deadline Digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst sentAt = new Date(Date.now() + VN_OFFSET_MS).toISOString().replace('Z', '+07:00');\nconst digests = $('Code - Evaluate Reminders & Build Digests').all().map((i) => i.json);\n\nconst rows = [];\nfor (const d of digests) {\n  for (const entry of d.logEntries || []) {\n    rows.push({\n      json: {\n        Notification_Key: entry.Notification_Key,\n        Issue_Key: entry.Issue_Key,\n        Notification_Type: entry.Notification_Type,\n        Recipient: entry.Recipient,\n        Sent_At: sentAt,\n        Result: 'SENT'\n      }\n    });\n  }\n}\nreturn rows;"
+      },
+      "id": "wf02-flatten-logs",
+      "name": "Code - Flatten Notification Logs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Notification_Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf02-insert-notif-log",
+      "name": "Data Table - Insert Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Mon & Fri 08:05": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Data Table - Read Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Project_Issues": {
+      "main": [
+        [
+          { "node": "Data Table - Read Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Team_Members": {
+      "main": [
+        [
+          { "node": "Data Table - Read Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Notification_Log": {
+      "main": [
+        [
+          { "node": "Code - Evaluate Reminders & Build Digests", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Evaluate Reminders & Build Digests": {
+      "main": [
+        [
+          { "node": "Send Email - Deadline Digest", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Send Email - Deadline Digest": {
+      "main": [
+        [
+          { "node": "Code - Flatten Notification Logs", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Flatten Notification Logs": {
+      "main": [
+        [
+          { "node": "Data Table - Insert Notification_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

@@ -1,0 +1,247 @@
+{
+  "name": "WF00 - Setup 5 Data Tables (Chạy 1 lần)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "wf00-manual-trigger",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "Project_Issues",
+        "columns": {
+          "column": [
+            { "name": "Issue_Key", "type": "string" },
+            { "name": "Summary", "type": "string" },
+            { "name": "Issue_Type", "type": "string" },
+            { "name": "Status", "type": "string" },
+            { "name": "Status_Category", "type": "string" },
+            { "name": "Assignee_ID", "type": "string" },
+            { "name": "Assignee_Name", "type": "string" },
+            { "name": "Labels", "type": "string" },
+            { "name": "Priority", "type": "string" },
+            { "name": "Due_Date", "type": "string" },
+            { "name": "Sprint_ID", "type": "string" },
+            { "name": "Sprint_Name", "type": "string" },
+            { "name": "Parent_Key", "type": "string" },
+            { "name": "Created_At", "type": "string" },
+            { "name": "Updated_At", "type": "string" },
+            { "name": "Synced_At", "type": "string" }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "wf00-create-project-issues",
+      "name": "Create Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "Team_Members",
+        "columns": {
+          "column": [
+            { "name": "Assignee_ID", "type": "string" },
+            { "name": "Member_Name", "type": "string" },
+            { "name": "Email", "type": "string" },
+            { "name": "Role", "type": "string" },
+            { "name": "Active", "type": "boolean" }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "wf00-create-team-members",
+      "name": "Create Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "Sync_State",
+        "columns": {
+          "column": [
+            { "name": "Workflow_Key", "type": "string" },
+            { "name": "Last_Successful_Sync", "type": "string" },
+            { "name": "Last_Run_Status", "type": "string" },
+            { "name": "Updated_At", "type": "string" }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "wf00-create-sync-state",
+      "name": "Create Sync_State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "Notification_Log",
+        "columns": {
+          "column": [
+            { "name": "Notification_Key", "type": "string" },
+            { "name": "Issue_Key", "type": "string" },
+            { "name": "Notification_Type", "type": "string" },
+            { "name": "Recipient", "type": "string" },
+            { "name": "Sent_At", "type": "string" },
+            { "name": "Result", "type": "string" }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "wf00-create-notification-log",
+      "name": "Create Notification_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "Workflow_Error_Log",
+        "columns": {
+          "column": [
+            { "name": "Workflow_Name", "type": "string" },
+            { "name": "Execution_ID", "type": "string" },
+            { "name": "Node_Name", "type": "string" },
+            { "name": "Error_Message", "type": "string" },
+            { "name": "Created_At", "type": "string" },
+            { "name": "Resolved_Status", "type": "string" },
+            { "name": "Execution_URL", "type": "string" }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "wf00-create-error-log",
+      "name": "Create Workflow_Error_Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      Assignee_ID: '712020:e6a03628-3c11-412a-809a-a67c02c27c1f',\n      Member_Name: 'Hiếu (Trưởng nhóm)',\n      Email: 'taolahieu1503@gmail.com',\n      Role: 'Lead',\n      Active: true\n    }\n  }\n];"
+      },
+      "id": "wf00-seed-lead-data",
+      "name": "Seed Lead Member",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "Assignee_ID",
+              "condition": "eq",
+              "keyValue": "={{ $json.Assignee_ID }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf00-upsert-lead",
+      "name": "Upsert Lead into Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          { "node": "Create Project_Issues", "type": "main", "index": 0 },
+          { "node": "Create Team_Members", "type": "main", "index": 0 },
+          { "node": "Create Sync_State", "type": "main", "index": 0 },
+          { "node": "Create Notification_Log", "type": "main", "index": 0 },
+          { "node": "Create Workflow_Error_Log", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Create Team_Members": {
+      "main": [
+        [
+          { "node": "Seed Lead Member", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Seed Lead Member": {
+      "main": [
+        [
+          { "node": "Upsert Lead into Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

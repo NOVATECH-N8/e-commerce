@@ -1,0 +1,162 @@
+{
+  "name": "WF08 - Worklog Synchronization",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "15 17 * * 5"
+            }
+          ]
+        }
+      },
+      "id": "wf08-schedule-trigger",
+      "name": "Schedule - Friday 17:15",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf08-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://quanlyduan01.atlassian.net/rest/api/3/search/jql",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"jql\":\"project = SCRUM AND worklogDate >= -7d ORDER BY updated DESC\",\"maxResults\":100,\"fields\":[\"summary\",\"worklog\"]}",
+        "options": {}
+      },
+      "id": "wf08-search-worklog",
+      "name": "HTTP Request - Search Issues With Worklog",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf08-read-members",
+      "name": "Data Table - Read Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst JIRA_BASE_URL = 'https://quanlyduan01.atlassian.net';\nconst FROM_EMAIL = 'taolahieu1503@gmail.com';\nconst todayYmd = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);\n\nfunction escapeHtml(str) {\n  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nconst resp = $('HTTP Request - Search Issues With Worklog').first().json;\nconst issues = Array.isArray(resp?.issues) ? resp.issues : [];\nconst members = $input.all().map((i) => i.json).filter((m) => m && m.Email && (m.Active === true || String(m.Active).toLowerCase() === 'true'));\nif (members.length === 0) return [];\n\nconst seenWorklogIds = new Set();\nconst byMemberSec = {};\nconst byIssueSec = {};\nlet totalSec = 0;\n\nfor (const issue of issues) {\n  const key = issue?.key;\n  if (!key) continue;\n  const summary = issue.fields?.summary || '';\n  const logs = issue.fields?.worklog?.worklogs || [];\n  for (const wl of logs) {\n    const id = wl?.id != null ? String(wl.id) : '';\n    if (!id || seenWorklogIds.has(id)) continue;\n    seenWorklogIds.add(id);\n    const sec = Number(wl.timeSpentSeconds || 0);\n    if (sec <= 0) continue;\n    const member = wl.author?.displayName || 'Unknown';\n    totalSec += sec;\n    byMemberSec[member] = (byMemberSec[member] || 0) + sec;\n    if (!byIssueSec[key]) byIssueSec[key] = { summary, seconds: 0 };\n    byIssueSec[key].seconds += sec;\n  }\n}\n\nconst toHours = (s) => Math.round((s / 3600) * 100) / 100;\nconst totalHours = toHours(totalSec);\n\nconst memberRows = Object.entries(byMemberSec)\n  .sort((a, b) => b[1] - a[1])\n  .map(([m, s]) => `<tr><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(m)}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;\"><b>${toHours(s)} giờ</b></td></tr>`)\n  .join('\\n');\n\nconst issueRows = Object.entries(byIssueSec)\n  .sort((a, b) => b[1].seconds - a[1].seconds)\n  .map(([k, v]) => `<tr><td style=\"padding:8px;border:1px solid #ddd;\"><a href=\"${JIRA_BASE_URL}/browse/${encodeURIComponent(k)}\" target=\"_blank\"><b>${escapeHtml(k)}</b></a></td><td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(v.summary)}</td><td style=\"padding:8px;border:1px solid #ddd;text-align:center;\"><b>${toHours(v.seconds)} giờ</b></td></tr>`)\n  .join('\\n');\n\nconst htmlBody = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\">\n  <h3>Tổng hợp Thời gian Làm việc (Jira Worklog 7 ngày gần nhất) — ${escapeHtml(todayYmd)}</h3>\n  <p><b>Tổng thời lượng ghi nhận: ${totalHours} giờ</b> (${seenWorklogIds.size} lượt Worklog)</p>\n  <h4>Theo thành viên</h4>\n  <table style=\"border-collapse:collapse;width:100%;max-width:420px;margin-bottom:16px;\">\n    <tr style=\"background:#f4f6fa;\"><th style=\"padding:8px;border:1px solid #ddd;text-align:left;\">Thành viên</th><th style=\"padding:8px;border:1px solid #ddd;\">Thời lượng</th></tr>\n    ${memberRows || '<tr><td colspan=\"2\" style=\"padding:8px;border:1px solid #ddd;\">Chưa có Worklog nào trong 7 ngày qua.</td></tr>'}\n  </table>\n  <h4>Theo Issue</h4>\n  <table style=\"border-collapse:collapse;width:100%;max-width:680px;\">\n    <tr style=\"background:#f4f6fa;\"><th style=\"padding:8px;border:1px solid #ddd;text-align:left;\">Issue</th><th style=\"padding:8px;border:1px solid #ddd;text-align:left;\">Công việc</th><th style=\"padding:8px;border:1px solid #ddd;\">Thời lượng</th></tr>\n    ${issueRows || '<tr><td colspan=\"3\" style=\"padding:8px;border:1px solid #ddd;\">Chưa có Worklog nào trong 7 ngày qua.</td></tr>'}\n  </table>\n</div>`;\n\nreturn [{\n  json: {\n    fromEmail: FROM_EMAIL,\n    toEmail: members.map((m) => String(m.Email).trim()).join(', '),\n    subject: `[Jira SCRUM] Tổng hợp Worklog Tuần (${totalHours} giờ) — ${todayYmd}`,\n    htmlBody\n  }\n}];"
+      },
+      "id": "wf08-aggregate",
+      "name": "Code - Aggregate Worklogs & Build Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "wf08-send-email",
+      "name": "Send Email - Weekly Worklog Summary",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Friday 17:15": {
+      "main": [
+        [
+          { "node": "HTTP Request - Search Issues With Worklog", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "HTTP Request - Search Issues With Worklog", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "HTTP Request - Search Issues With Worklog": {
+      "main": [
+        [
+          { "node": "Data Table - Read Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Team_Members": {
+      "main": [
+        [
+          { "node": "Code - Aggregate Worklogs & Build Email", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Aggregate Worklogs & Build Email": {
+      "main": [
+        [
+          { "node": "Send Email - Weekly Worklog Summary", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

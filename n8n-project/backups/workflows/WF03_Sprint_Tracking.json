@@ -1,0 +1,212 @@
+{
+  "name": "WF03 - Sprint Progress Tracking",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1,5"
+            }
+          ]
+        }
+      },
+      "id": "wf03-schedule-trigger",
+      "name": "Schedule - Mon & Fri 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf03-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://quanlyduan01.atlassian.net/rest/agile/1.0/board/1/sprint?state=active",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf03-get-active-sprint",
+      "name": "HTTP Request - Get Active Sprint",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const values = $input.first()?.json?.values;\nif (!Array.isArray(values) || values.length === 0) {\n  return [];\n}\nreturn [{ json: values[0] }];"
+      },
+      "id": "wf03-pick-sprint",
+      "name": "Code - Pick Active Sprint",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://quanlyduan01.atlassian.net/rest/agile/1.0/sprint/{{ $json.id }}/issue?maxResults=100&fields=summary,status,assignee,labels,duedate,priority",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf03-get-sprint-issues",
+      "name": "HTTP Request - Get Sprint Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Team_Members"
+        },
+        "returnAll": true
+      },
+      "id": "wf03-read-members",
+      "name": "Data Table - Read Team_Members",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "position": [
+        1140,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const VN_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst JIRA_BASE_URL = 'https://quanlyduan01.atlassian.net';\nconst FROM_EMAIL = 'taolahieu1503@gmail.com';\nconst todayYmd = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);\n\nfunction escapeHtml(str) {\n  return String(str ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\n}\n\nconst sprint = $('Code - Pick Active Sprint').first().json;\nconst sprintIssuesResp = $('HTTP Request - Get Sprint Issues').first().json;\nconst rawIssues = Array.isArray(sprintIssuesResp?.issues) ? sprintIssuesResp.issues : [];\nconst members = $input.all().map((i) => i.json).filter((m) => m && m.Email && (m.Active === true || String(m.Active).toLowerCase() === 'true'));\n\nif (members.length === 0) return [];\n\nconst seenKeys = new Set();\nconst uniqueIssues = [];\nfor (const raw of rawIssues) {\n  const key = raw?.key ? String(raw.key).trim() : '';\n  if (!key || seenKeys.has(key)) continue;\n  seenKeys.add(key);\n  uniqueIssues.push(raw);\n}\n\nlet toDo = 0, inProgress = 0, done = 0, blocked = 0, overdue = 0;\nconst attentionList = [];\n\nfor (const raw of uniqueIssues) {\n  const f = raw.fields || {};\n  const statusName = f.status?.name || '';\n  const cat = String(f.status?.statusCategory?.name || '').toLowerCase();\n  const labels = Array.isArray(f.labels) ? f.labels.map((l) => String(l).trim().toLowerCase()) : [];\n  const dueDate = f.duedate ? String(f.duedate).slice(0, 10) : '';\n\n  if (cat === 'done') { done += 1; continue; }\n  if (cat === 'in progress') inProgress += 1;\n  else toDo += 1;\n\n  const isBlocked = statusName.toLowerCase().includes('blocked') || labels.includes('blocked');\n  const isOverdue = Boolean(dueDate && dueDate < todayYmd);\n  if (isBlocked) blocked += 1;\n  if (isOverdue) overdue += 1;\n\n  if (isBlocked || isOverdue) {\n    const reasons = [];\n    if (isBlocked) reasons.push('Blocked');\n    if (isOverdue) reasons.push(`Quá hạn (${dueDate})`);\n    attentionList.push({\n      key: raw.key,\n      summary: f.summary || '',\n      assignee: f.assignee?.displayName || 'Chưa phân công',\n      reason: reasons.join(', ')\n    });\n  }\n}\n\nconst total = uniqueIssues.length;\nconst completionRate = total > 0 ? Math.round((done / total) * 1000) / 10 : 0;\nconst sprintName = sprint?.name || 'Active Sprint';\nconst startDate = sprint?.startDate ? String(sprint.startDate).slice(0, 10) : 'N/A';\nconst endDate = sprint?.endDate ? String(sprint.endDate).slice(0, 10) : 'N/A';\n\nconst attentionRows = attentionList.length > 0\n  ? attentionList.map((i) => `<tr>\n      <td style=\"padding:8px;border:1px solid #ddd;\"><a href=\"${JIRA_BASE_URL}/browse/${encodeURIComponent(i.key)}\" target=\"_blank\"><b>${escapeHtml(i.key)}</b></a></td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.summary)}</td>\n      <td style=\"padding:8px;border:1px solid #ddd;\">${escapeHtml(i.assignee)}</td>\n      <td style=\"padding:8px;border:1px solid #ddd;color:#d70018;font-weight:600;\">${escapeHtml(i.reason)}</td>\n    </tr>`).join('\\n')\n  : `<tr><td colspan=\"4\" style=\"padding:8px;border:1px solid #ddd;color:#2e7d32;\">Không có Issue quá hạn hoặc Blocked trong Sprint này.</td></tr>`;\n\nconst htmlBody = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\">\n  <h3 style=\"margin-bottom:4px;\">Báo cáo Tiến độ Sprint: ${escapeHtml(sprintName)}</h3>\n  <p style=\"margin-top:0;color:#555;\">Thời gian Sprint: <b>${escapeHtml(startDate)}</b> → <b>${escapeHtml(endDate)}</b> | Cập nhật ngày: <b>${escapeHtml(todayYmd)}</b></p>\n  <p><b>Tỷ lệ hoàn thành: ${completionRate}%</b> (${done}/${total} Issues)</p>\n  <div style=\"background:#eee;border-radius:6px;height:14px;width:100%;max-width:520px;overflow:hidden;margin-bottom:14px;\">\n    <div style=\"background:#2e7d32;height:14px;width:${Math.min(100, completionRate)}%;\"></div>\n  </div>\n  <table style=\"border-collapse:collapse;width:100%;max-width:520px;margin-bottom:16px;\">\n    <tr style=\"background:#f4f6fa;\"><th style=\"padding:8px;border:1px solid #ddd;\">Tổng</th><th style=\"padding:8px;border:1px solid #ddd;\">To Do</th><th style=\"padding:8px;border:1px solid #ddd;\">In Progress</th><th style=\"padding:8px;border:1px solid #ddd;\">Done</th><th style=\"padding:8px;border:1px solid #ddd;\">Blocked</th><th style=\"padding:8px;border:1px solid #ddd;\">Quá hạn</th></tr>\n    <tr style=\"text-align:center;\"><td style=\"padding:8px;border:1px solid #ddd;\"><b>${total}</b></td><td style=\"padding:8px;border:1px solid #ddd;\">${toDo}</td><td style=\"padding:8px;border:1px solid #ddd;\">${inProgress}</td><td style=\"padding:8px;border:1px solid #ddd;color:#2e7d32;\"><b>${done}</b></td><td style=\"padding:8px;border:1px solid #ddd;color:#d70018;\">${blocked}</td><td style=\"padding:8px;border:1px solid #ddd;color:#d70018;\">${overdue}</td></tr>\n  </table>\n  <h4 style=\"margin-bottom:6px;\">Issue cần chú ý (Quá hạn / Blocked)</h4>\n  <table style=\"border-collapse:collapse;width:100%;max-width:760px;\">\n    <thead><tr style=\"background:#f4f6fa;text-align:left;\"><th style=\"padding:8px;border:1px solid #ddd;\">Issue</th><th style=\"padding:8px;border:1px solid #ddd;\">Công việc</th><th style=\"padding:8px;border:1px solid #ddd;\">Assignee</th><th style=\"padding:8px;border:1px solid #ddd;\">Cảnh báo</th></tr></thead>\n    <tbody>${attentionRows}</tbody>\n  </table>\n  <p style=\"margin-top:14px;\"><a href=\"${JIRA_BASE_URL}/jira/software/projects/SCRUM/boards/1\" target=\"_blank\">Mở Jira Scrum Board</a></p>\n</div>`;\n\nreturn [{\n  json: {\n    fromEmail: FROM_EMAIL,\n    toEmail: members.map((m) => String(m.Email).trim()).join(', '),\n    subject: `[Jira SCRUM] Tiến độ ${sprintName}: ${completionRate}% (${done}/${total}) — ${todayYmd}`,\n    htmlBody\n  }\n}];"
+      },
+      "id": "wf03-build-report",
+      "name": "Code - Calculate Sprint Metrics & Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.fromEmail }}",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.htmlBody }}",
+        "options": {}
+      },
+      "id": "wf03-send-email",
+      "name": "Send Email - Sprint Progress Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1660,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Mon & Fri 09:00": {
+      "main": [
+        [
+          { "node": "HTTP Request - Get Active Sprint", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "HTTP Request - Get Active Sprint", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "HTTP Request - Get Active Sprint": {
+      "main": [
+        [
+          { "node": "Code - Pick Active Sprint", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Pick Active Sprint": {
+      "main": [
+        [
+          { "node": "HTTP Request - Get Sprint Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "HTTP Request - Get Sprint Issues": {
+      "main": [
+        [
+          { "node": "Data Table - Read Team_Members", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Team_Members": {
+      "main": [
+        [
+          { "node": "Code - Calculate Sprint Metrics & Report", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Calculate Sprint Metrics & Report": {
+      "main": [
+        [
+          { "node": "Send Email - Sprint Progress Report", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+

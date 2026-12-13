@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 980" width="1360" height="980" font-family="Segoe UI, Roboto, Arial, sans-serif">
+  <defs>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1360" height="980" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="680" y="32" text-anchor="middle" font-size="19" font-weight="700" fill="#0f172a">BIỂU ĐỒ THỰC THỂ LIÊN KẾT (ERD) — CƠ SỞ DỮ LIỆU WEBSITE NOVATECH</text>
+
+  <!-- ==================== RELATIONSHIPS (LINES) ==================== -->
+  <g stroke="#334155" stroke-width="1.6" fill="none">
+    <!-- 1. DANHMUC (1) -- (N) SANPHAM -->
+    <line x1="270" y1="155" x2="360" y2="155"/>
+    <!-- 2. SANPHAM (1) -- (N) HINHANH -->
+    <line x1="620" y1="155" x2="710" y2="155"/>
+    <!-- 3. SANPHAM (1) -- (N) DANHGIA (top corridor y=58) -->
+    <polyline points="490,78 490,56 1160,56 1160,78"/>
+    <!-- 4. NGUOIDUNG (1) -- (N) DANHGIA -->
+    <line x1="1165" y1="380" x2="1165" y2="313"/>
+    <!-- 5. SANPHAM (1) -- (N) CHITIETGIOHANG -->
+    <line x1="475" y1="333" x2="475" y2="400"/>
+    <!-- 6. GIOHANG (1) -- (N) CHITIETGIOHANG -->
+    <line x1="475" y1="670" x2="475" y2="545"/>
+    <!-- 7. SANPHAM (1) -- (N) CHITIETDONHANG -->
+    <polyline points="565,333 565,368 825,368 825,400"/>
+    <!-- 8. DONHANG (1) -- (N) CHITIETDONHANG -->
+    <line x1="825" y1="640" x2="825" y2="585"/>
+    <!-- 9. KHUYENMAI (1) -- (N) DONHANG -->
+    <line x1="1050" y1="795" x2="970" y2="795"/>
+    <!-- 10. NGUOIDUNG (1) -- (N) DONHANG -->
+    <polyline points="1040,565 1005,565 1005,695 970,695"/>
+    <!-- 11. NGUOIDUNG (1) -- (1) GIOHANG (corridor y=612 between row 2 & 3) -->
+    <polyline points="1040,602 650,602 650,722 590,722"/>
+  </g>
+
+  <!-- Cardinality Labels -->
+  <g font-size="11.5" font-weight="700" fill="#0f172a">
+    <!-- DANHMUC - SANPHAM -->
+    <text x="278" y="149">1</text>
+    <text x="342" y="149">N</text>
+    <!-- SANPHAM - HINHANH -->
+    <text x="628" y="149">1</text>
+    <text x="692" y="149">N</text>
+    <!-- SANPHAM - DANHGIA -->
+    <text x="497" y="72">1</text>
+    <text x="1167" y="72">N</text>
+    <!-- NGUOIDUNG - DANHGIA -->
+    <text x="1173" y="372">1</text>
+    <text x="1173" y="328">N</text>
+    <!-- SANPHAM - CHITIETGIOHANG -->
+    <text x="483" y="348">1</text>
+    <text x="483" y="393">N</text>
+    <!-- GIOHANG - CHITIETGIOHANG -->
+    <text x="483" y="663">1</text>
+    <text x="483" y="560">N</text>
+    <!-- SANPHAM - CHITIETDONHANG -->
+    <text x="573" y="348">1</text>
+    <text x="833" y="393">N</text>
+    <!-- DONHANG - CHITIETDONHANG -->
+    <text x="833" y="633">1</text>
+    <text x="833" y="600">N</text>
+    <!-- KHUYENMAI - DONHANG -->
+    <text x="1036" y="788">1</text>
+    <text x="978" y="788">N</text>
+    <!-- NGUOIDUNG - DONHANG -->
+    <text x="1026" y="559">1</text>
+    <text x="978" y="689">N</text>
+    <!-- NGUOIDUNG - GIOHANG -->
+    <text x="1026" y="596">1</text>
+    <text x="598" y="716">1</text>
+  </g>
+
+  <!-- ==================== ENTITIES ==================== -->
+  <!-- 1. DANHMUC -->
+  <g transform="translate(40, 95)" filter="url(#cardShadow)">
+    <rect width="230" height="122" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <rect width="230" height="30" rx="6" fill="#1d4ed8"/>
+    <text x="115" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">DANHMUC</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="36" y="50" font-size="12" font-weight="600" fill="#0f172a">MaDM : INT</text>
+    <line x1="0" y1="60" x2="230" y2="60" stroke="#e2e8f0"/>
+    <text x="36" y="79" font-size="12" fill="#334155">TenDM : VARCHAR(255)</text>
+    <text x="36" y="100" font-size="12" fill="#334155">MoTa : TEXT</text>
+  </g>
+
+  <!-- 2. SANPHAM -->
+  <g transform="translate(360, 78)" filter="url(#cardShadow)">
+    <rect width="260" height="255" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <rect width="260" height="30" rx="6" fill="#1d4ed8"/>
+    <text x="130" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">SANPHAM</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="38" y="50" font-size="12" font-weight="600" fill="#0f172a">MaSP : INT</text>
+    <line x1="0" y1="60" x2="260" y2="60" stroke="#e2e8f0"/>
+    <text x="38" y="79" font-size="12" fill="#334155">TenSP : VARCHAR(255)</text>
+    <text x="38" y="100" font-size="12" fill="#334155">GiaBan : DECIMAL(12,2)</text>
+    <text x="38" y="121" font-size="12" fill="#334155">AnhMinhHoa : VARCHAR(500)</text>
+    <text x="38" y="142" font-size="12" fill="#334155">MoTa : TEXT</text>
+    <text x="38" y="163" font-size="12" fill="#334155">ThongSo : TEXT</text>
+    <text x="38" y="184" font-size="12" fill="#334155">SoLuongTon : INT</text>
+    <text x="38" y="205" font-size="12" fill="#334155">TrangThai : VARCHAR(50)</text>
+    <line x1="0" y1="216" x2="260" y2="216" stroke="#e2e8f0"/>
+    <text x="12" y="237" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="237" font-size="12" fill="#0f172a">MaDM : INT</text>
+  </g>
+
+  <!-- 3. HINHANH -->
+  <g transform="translate(710, 95)" filter="url(#cardShadow)">
+    <rect width="230" height="142" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <rect width="230" height="30" rx="6" fill="#1d4ed8"/>
+    <text x="115" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">HINHANH</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="36" y="50" font-size="12" font-weight="600" fill="#0f172a">MaAnh : INT</text>
+    <line x1="0" y1="60" x2="230" y2="60" stroke="#e2e8f0"/>
+    <text x="36" y="79" font-size="12" fill="#334155">DuongDan : VARCHAR(500)</text>
+    <text x="36" y="100" font-size="12" fill="#334155">KichThuoc : VARCHAR(50)</text>
+    <line x1="0" y1="110" x2="230" y2="110" stroke="#e2e8f0"/>
+    <text x="12" y="129" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="36" y="129" font-size="12" fill="#0f172a">MaSP : INT</text>
+  </g>
+
+  <!-- 9. DANHGIA -->
+  <g transform="translate(1030, 78)" filter="url(#cardShadow)">
+    <rect width="270" height="235" rx="6" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+    <rect width="270" height="30" rx="6" fill="#7c3aed"/>
+    <text x="135" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">DANHGIA</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="38" y="50" font-size="12" font-weight="600" fill="#0f172a">MaDanhGia : INT</text>
+    <line x1="0" y1="60" x2="270" y2="60" stroke="#e2e8f0"/>
+    <text x="12" y="79" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="79" font-size="12" fill="#0f172a">MaSP : INT</text>
+    <text x="12" y="100" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="100" font-size="12" fill="#0f172a">MaKH : INT</text>
+    <line x1="0" y1="110" x2="270" y2="110" stroke="#e2e8f0"/>
+    <text x="38" y="129" font-size="12" fill="#334155">SoSao : INT (1..5)</text>
+    <text x="38" y="150" font-size="12" fill="#334155">NoiDung : TEXT</text>
+    <text x="38" y="171" font-size="12" fill="#334155">HinhAnh : VARCHAR(500)</text>
+    <text x="38" y="192" font-size="12" fill="#334155">TrangThai : VARCHAR(50)</text>
+    <text x="38" y="213" font-size="12" fill="#334155">NgayDanhGia : DATETIME</text>
+  </g>
+
+  <!-- 6. CHITIETGIOHANG -->
+  <g transform="translate(360, 400)" filter="url(#cardShadow)">
+    <rect width="260" height="145" rx="6" fill="#ffffff" stroke="#047857" stroke-width="1.6"/>
+    <rect width="260" height="30" rx="6" fill="#047857"/>
+    <text x="130" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">CHITIETGIOHANG</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="38" y="50" font-size="12" font-weight="600" fill="#0f172a">id : INT</text>
+    <line x1="0" y1="60" x2="260" y2="60" stroke="#e2e8f0"/>
+    <text x="12" y="79" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="79" font-size="12" fill="#0f172a">GIOHANGMaGioHang : INT</text>
+    <text x="12" y="100" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="100" font-size="12" fill="#0f172a">SANPHAMMaSP : INT</text>
+    <line x1="0" y1="110" x2="260" y2="110" stroke="#e2e8f0"/>
+    <text x="38" y="129" font-size="12" fill="#334155">SoLuong : INT</text>
+  </g>
+
+  <!-- 8. CHITIETDONHANG -->
+  <g transform="translate(700, 400)" filter="url(#cardShadow)">
+    <rect width="250" height="185" rx="6" fill="#ffffff" stroke="#b91c1c" stroke-width="1.6"/>
+    <rect width="250" height="30" rx="6" fill="#b91c1c"/>
+    <text x="125" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">CHITIETDONHANG</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="38" y="50" font-size="12" font-weight="600" fill="#0f172a">id : INT</text>
+    <line x1="0" y1="60" x2="250" y2="60" stroke="#e2e8f0"/>
+    <text x="12" y="79" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="79" font-size="12" fill="#0f172a">MaDonHang : INT</text>
+    <text x="12" y="100" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="100" font-size="12" fill="#0f172a">MaSP : INT</text>
+    <line x1="0" y1="110" x2="250" y2="110" stroke="#e2e8f0"/>
+    <text x="38" y="129" font-size="12" fill="#334155">DongGia : DECIMAL(12,2)</text>
+    <text x="38" y="150" font-size="12" fill="#334155">SoLuong : INT</text>
+    <text x="38" y="171" font-size="12" fill="#334155">ThanhTien : DECIMAL(12,2)</text>
+  </g>
+
+  <!-- 4. NGUOIDUNG -->
+  <g transform="translate(1040, 380)" filter="url(#cardShadow)">
+    <rect width="260" height="235" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="1.6"/>
+    <rect width="260" height="30" rx="6" fill="#0f766e"/>
+    <text x="130" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">NGUOIDUNG</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="38" y="50" font-size="12" font-weight="600" fill="#0f172a">MaKH : INT</text>
+    <line x1="0" y1="60" x2="260" y2="60" stroke="#e2e8f0"/>
+    <text x="12" y="79" font-size="11" font-weight="700" fill="#475569">UQ</text><text x="38" y="79" font-size="12" fill="#334155">TaiKhoan : VARCHAR(100)</text>
+    <text x="38" y="100" font-size="12" fill="#334155">MatKhau : VARCHAR(255)</text>
+    <text x="38" y="121" font-size="12" fill="#334155">TenKH : VARCHAR(255)</text>
+    <text x="38" y="142" font-size="12" fill="#334155">SDT : VARCHAR(20)</text>
+    <text x="12" y="163" font-size="11" font-weight="700" fill="#475569">UQ</text><text x="38" y="163" font-size="12" fill="#334155">Email : VARCHAR(100)</text>
+    <text x="38" y="184" font-size="12" fill="#334155">VaiTro : VARCHAR(50)</text>
+    <text x="38" y="205" font-size="12" fill="#334155">TrangThai : VARCHAR(50)</text>
+  </g>
+
+  <!-- 5. GIOHANG -->
+  <g transform="translate(360, 670)" filter="url(#cardShadow)">
+    <rect width="230" height="102" rx="6" fill="#ffffff" stroke="#047857" stroke-width="1.6"/>
+    <rect width="230" height="30" rx="6" fill="#047857"/>
+    <text x="115" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">GIOHANG</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="36" y="50" font-size="12" font-weight="600" fill="#0f172a">MaGioHang : INT</text>
+    <line x1="0" y1="60" x2="230" y2="60" stroke="#e2e8f0"/>
+    <text x="12" y="82" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="36" y="82" font-size="12" fill="#0f172a">MaKH : INT (UNIQUE)</text>
+  </g>
+
+  <!-- 7. DONHANG -->
+  <g transform="translate(690, 640)" filter="url(#cardShadow)">
+    <rect width="280" height="312" rx="6" fill="#ffffff" stroke="#b91c1c" stroke-width="1.6"/>
+    <rect width="280" height="30" rx="6" fill="#b91c1c"/>
+    <text x="140" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">DONHANG</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="38" y="50" font-size="12" font-weight="600" fill="#0f172a">MaDonHang : INT</text>
+    <line x1="0" y1="60" x2="280" y2="60" stroke="#e2e8f0"/>
+    <text x="38" y="79" font-size="12" fill="#334155">NgayDatHang : DATE</text>
+    <text x="38" y="99" font-size="12" fill="#334155">ThoiGianDatHang : DATETIME</text>
+    <text x="38" y="119" font-size="12" fill="#334155">TongTien : DECIMAL(12,2)</text>
+    <text x="38" y="139" font-size="12" fill="#334155">TrangThai : VARCHAR(50)</text>
+    <text x="38" y="159" font-size="12" fill="#334155">DiaChiGiaoHang : VARCHAR(500)</text>
+    <text x="38" y="179" font-size="12" fill="#334155">SDTNhanHang : VARCHAR(20)</text>
+    <text x="38" y="199" font-size="12" fill="#334155">GhiChu : TEXT</text>
+    <text x="38" y="219" font-size="12" fill="#334155">PhuongThucThanhToan : VARCHAR</text>
+    <text x="38" y="239" font-size="12" fill="#334155">TrangThaiThanhToan : VARCHAR</text>
+    <text x="38" y="259" font-size="12" fill="#334155">TienGiamGia : DECIMAL(12,2)</text>
+    <line x1="0" y1="268" x2="280" y2="268" stroke="#e2e8f0"/>
+    <text x="12" y="286" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="286" font-size="12" fill="#0f172a">MaKH : INT</text>
+    <text x="12" y="304" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="38" y="304" font-size="12" fill="#0f172a">MaVoucher : INT</text>
+  </g>
+
+  <!-- 10. KHUYENMAI -->
+  <g transform="translate(1050, 660)" filter="url(#cardShadow)">
+    <rect width="265" height="278" rx="6" fill="#ffffff" stroke="#b45309" stroke-width="1.6"/>
+    <rect width="265" height="30" rx="6" fill="#b45309"/>
+    <text x="132" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">KHUYENMAI</text>
+    <text x="12" y="50" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="38" y="50" font-size="12" font-weight="600" fill="#0f172a">MaVoucher : INT</text>
+    <line x1="0" y1="60" x2="265" y2="60" stroke="#e2e8f0"/>
+    <text x="12" y="79" font-size="11" font-weight="700" fill="#475569">UQ</text><text x="38" y="79" font-size="12" fill="#334155">MaCode : VARCHAR(50)</text>
+    <text x="38" y="99" font-size="12" fill="#334155">MoTa : VARCHAR(255)</text>
+    <text x="38" y="119" font-size="12" fill="#334155">LoaiGiam : VARCHAR(20)</text>
+    <text x="38" y="139" font-size="12" fill="#334155">GiaTriGiam : DECIMAL(12,2)</text>
+    <text x="38" y="159" font-size="12" fill="#334155">GiaTriToiDa : DECIMAL(12,2)</text>
+    <text x="38" y="179" font-size="12" fill="#334155">DonToiThieu : DECIMAL(12,2)</text>
+    <text x="38" y="199" font-size="12" fill="#334155">SoLuong : INT</text>
+    <text x="38" y="219" font-size="12" fill="#334155">NgayBatDau : DATE</text>
+    <text x="38" y="239" font-size="12" fill="#334155">NgayHetHan : DATE</text>
+    <text x="38" y="259" font-size="12" fill="#334155">TrangThai : VARCHAR(50)</text>
+  </g>
+
+  <!-- Legend Box (Bottom Left) -->
+  <g transform="translate(40, 815)">
+    <rect width="275" height="125" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+    <text x="14" y="24" font-size="12.5" font-weight="700" fill="#0f172a">Chú thích ký hiệu (10 bảng)</text>
+    <text x="14" y="47" font-size="11.5" font-weight="700" fill="#b45309">PK</text><text x="42" y="47" font-size="11.5" fill="#334155">Khóa chính (Primary Key)</text>
+    <text x="14" y="68" font-size="11.5" font-weight="700" fill="#0369a1">FK</text><text x="42" y="68" font-size="11.5" fill="#334155">Khóa ngoại (Foreign Key)</text>
+    <text x="14" y="89" font-size="11.5" font-weight="700" fill="#475569">UQ</text><text x="42" y="89" font-size="11.5" fill="#334155">Giá trị duy nhất (Unique)</text>
+    <text x="14" y="110" font-size="11.5" font-weight="700" fill="#0f172a">1 — N</text><text x="58" y="110" font-size="11.5" fill="#334155">Quan hệ Một – Nhiều / Một – Một</text>
+  </g>
+</svg>
+

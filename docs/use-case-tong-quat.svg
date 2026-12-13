@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" font-family="Segoe UI, Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="gen-arrow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M 1 1 L 11 6 L 1 11 Z" fill="#ffffff" stroke="#1e293b" stroke-width="1.6"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="860" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="640" y="34" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">BIỂU ĐỒ USE CASE TỔNG QUÁT — HỆ THỐNG WEBSITE THƯƠNG MẠI ĐIỆN TỬ NOVATECH</text>
+
+  <!-- System Boundary -->
+  <rect x="235" y="55" width="810" height="780" rx="10" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+  <rect x="235" y="55" width="810" height="36" rx="10" fill="#e2e8f0" stroke="#1e293b" stroke-width="2"/>
+  <text x="640" y="79" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Hệ thống Website Thương mại Điện tử NovaTech</text>
+
+  <!-- ==================== ACTORS ==================== -->
+  <!-- Actor 1: Guest (Top Left) -->
+  <g id="actor-guest" transform="translate(95, 220)">
+    <circle cx="0" cy="-42" r="14" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="-28" x2="0" y2="12" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="-22" y1="-12" x2="22" y2="-12" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="12" x2="-18" y2="38" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="12" x2="18" y2="38" stroke="#1e293b" stroke-width="2.2"/>
+    <text x="0" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Khách vãng lai</text>
+    <text x="0" y="77" text-anchor="middle" font-size="12" fill="#475569">(Guest)</text>
+  </g>
+
+  <!-- Actor 2: Customer (Bottom Left) -->
+  <g id="actor-customer" transform="translate(95, 575)">
+    <circle cx="0" cy="-42" r="14" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="-28" x2="0" y2="12" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="-22" y1="-12" x2="22" y2="-12" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="12" x2="-18" y2="38" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="12" x2="18" y2="38" stroke="#1e293b" stroke-width="2.2"/>
+    <text x="0" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Khách hàng</text>
+    <text x="0" y="77" text-anchor="middle" font-size="12" fill="#475569">(Customer)</text>
+  </g>
+
+  <!-- Generalization: Customer inherits from Guest -->
+  <line x1="95" y1="515" x2="95" y2="310" stroke="#1e293b" stroke-width="1.8" marker-end="url(#gen-arrow)"/>
+
+  <!-- Actor 3: Admin (Right) -->
+  <g id="actor-admin" transform="translate(1175, 430)">
+    <circle cx="0" cy="-42" r="14" fill="#ffffff" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="-28" x2="0" y2="12" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="-22" y1="-12" x2="22" y2="-12" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="12" x2="-18" y2="38" stroke="#1e293b" stroke-width="2.2"/>
+    <line x1="0" y1="12" x2="18" y2="38" stroke="#1e293b" stroke-width="2.2"/>
+    <text x="0" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0f172a">Quản trị viên</text>
+    <text x="0" y="77" text-anchor="middle" font-size="12" fill="#475569">(Admin)</text>
+  </g>
+
+  <!-- ==================== ASSOCIATIONS ==================== -->
+  <!-- Guest lines -->
+  <g stroke="#334155" stroke-width="1.4" fill="none">
+    <line x1="122" y1="205" x2="295" y2="135"/>
+    <line x1="122" y1="210" x2="295" y2="200"/>
+    <line x1="122" y1="220" x2="295" y2="265"/>
+    <line x1="122" y1="230" x2="295" y2="330"/>
+    <line x1="122" y1="238" x2="295" y2="395"/>
+    <line x1="122" y1="245" x2="555" y2="145"/>
+  </g>
+
+  <!-- Customer lines -->
+  <g stroke="#334155" stroke-width="1.4" fill="none">
+    <line x1="122" y1="548" x2="295" y2="480"/>
+    <line x1="122" y1="558" x2="295" y2="545"/>
+    <line x1="122" y1="570" x2="295" y2="615"/>
+    <line x1="122" y1="582" x2="295" y2="685"/>
+    <line x1="122" y1="592" x2="295" y2="755"/>
+    <line x1="122" y1="600" x2="555" y2="755"/>
+  </g>
+
+  <!-- Admin lines -->
+  <g stroke="#334155" stroke-width="1.4" fill="none">
+    <line x1="1148" y1="395" x2="725" y2="145"/>
+    <line x1="1148" y1="405" x2="995" y2="215"/>
+    <line x1="1148" y1="415" x2="995" y2="285"/>
+    <line x1="1148" y1="425" x2="995" y2="355"/>
+    <line x1="1148" y1="432" x2="995" y2="425"/>
+    <line x1="1148" y1="440" x2="995" y2="495"/>
+    <line x1="1148" y1="450" x2="995" y2="565"/>
+    <line x1="1148" y1="460" x2="995" y2="635"/>
+    <line x1="1148" y1="470" x2="725" y2="755"/>
+  </g>
+
+  <!-- Include / Extend dashed lines -->
+  <line x1="400" y1="590" x2="400" y2="570" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <text x="410" y="584" font-size="11" font-style="italic" fill="#475569">&lt;&lt;include&gt;&gt;</text>
+
+  <line x1="560" y1="615" x2="505" y2="615" stroke="#475569" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <text x="532" y="605" text-anchor="middle" font-size="11" font-style="italic" fill="#475569">&lt;&lt;extend&gt;&gt;</text>
+
+  <!-- ==================== USE CASES ==================== -->
+  <!-- Column 1: Guest & Customer Use Cases -->
+  <g filter="url(#shadow)">
+    <!-- Guest UCs -->
+    <ellipse cx="400" cy="135" rx="108" ry="25" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="400" y="132" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">Xem trang chủ &amp;</text>
+    <text x="400" y="147" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">danh mục sản phẩm</text>
+
+    <ellipse cx="400" cy="200" rx="108" ry="24" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="400" y="204" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">Tìm kiếm &amp; lọc sản phẩm</text>
+
+    <ellipse cx="400" cy="265" rx="108" ry="25" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="400" y="262" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">Xem chi tiết sản phẩm</text>
+    <text x="400" y="277" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">&amp; đánh giá</text>
+
+    <ellipse cx="400" cy="330" rx="108" ry="24" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="400" y="334" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">Tra cứu đơn hàng theo SĐT</text>
+
+    <ellipse cx="400" cy="395" rx="108" ry="24" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+    <text x="400" y="399" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1e3a8a">Đăng ký tài khoản</text>
+
+    <!-- Customer UCs -->
+    <ellipse cx="400" cy="480" rx="108" ry="24" fill="#ecfdf5" stroke="#047857" stroke-width="1.6"/>
+    <text x="400" y="484" text-anchor="middle" font-size="12.5" font-weight="600" fill="#065f46">Quản lý hồ sơ cá nhân</text>
+
+    <ellipse cx="400" cy="545" rx="108" ry="24" fill="#ecfdf5" stroke="#047857" stroke-width="1.6"/>
+    <text x="400" y="549" text-anchor="middle" font-size="12.5" font-weight="600" fill="#065f46">Quản lý giỏ hàng</text>
+
+    <ellipse cx="400" cy="615" rx="108" ry="25" fill="#ecfdf5" stroke="#047857" stroke-width="1.6"/>
+    <text x="400" y="612" text-anchor="middle" font-size="12.5" font-weight="600" fill="#065f46">Đặt hàng &amp;</text>
+    <text x="400" y="627" text-anchor="middle" font-size="12.5" font-weight="600" fill="#065f46">Thanh toán (COD)</text>
+
+    <ellipse cx="400" cy="685" rx="108" ry="25" fill="#ecfdf5" stroke="#047857" stroke-width="1.6"/>
+    <text x="400" y="682" text-anchor="middle" font-size="12.5" font-weight="600" fill="#065f46">Xem lịch sử &amp;</text>
+    <text x="400" y="697" text-anchor="middle" font-size="12.5" font-weight="600" fill="#065f46">chi tiết đơn hàng</text>
+
+    <ellipse cx="400" cy="755" rx="108" ry="24" fill="#ecfdf5" stroke="#047857" stroke-width="1.6"/>
+    <text x="400" y="759" text-anchor="middle" font-size="12.5" font-weight="600" fill="#065f46">Đánh giá sản phẩm</text>
+
+    <!-- Center Shared & Extend UCs -->
+    <ellipse cx="640" cy="145" rx="86" ry="24" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+    <text x="640" y="149" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">Đăng nhập</text>
+
+    <ellipse cx="645" cy="615" rx="86" ry="25" fill="#ecfdf5" stroke="#047857" stroke-width="1.6"/>
+    <text x="645" y="612" text-anchor="middle" font-size="12" font-weight="600" fill="#065f46">Áp dụng mã</text>
+    <text x="645" y="627" text-anchor="middle" font-size="12" font-weight="600" fill="#065f46">giảm giá (Voucher)</text>
+
+    <ellipse cx="640" cy="755" rx="86" ry="24" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+    <text x="640" y="759" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">Đăng xuất</text>
+
+    <!-- Column 3: Admin Use Cases -->
+    <ellipse cx="890" cy="215" rx="108" ry="24" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+    <text x="890" y="219" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">Xem Dashboard thống kê</text>
+
+    <ellipse cx="890" cy="285" rx="108" ry="24" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+    <text x="890" y="289" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">Quản lý danh mục sản phẩm</text>
+
+    <ellipse cx="890" cy="355" rx="108" ry="24" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+    <text x="890" y="359" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">Quản lý sản phẩm</text>
+
+    <ellipse cx="890" cy="425" rx="108" ry="24" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+    <text x="890" y="429" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">Quản lý đơn hàng</text>
+
+    <ellipse cx="890" cy="495" rx="108" ry="25" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+    <text x="890" y="492" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">Quản lý khách hàng</text>
+    <text x="890" y="507" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">&amp; phân quyền</text>
+
+    <ellipse cx="890" cy="565" rx="108" ry="25" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+    <text x="890" y="562" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">Quản lý mã giảm giá</text>
+    <text x="890" y="577" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">(Voucher)</text>
+
+    <ellipse cx="890" cy="635" rx="108" ry="24" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.6"/>
+    <text x="890" y="639" text-anchor="middle" font-size="12.5" font-weight="600" fill="#7f1d1d">Quản lý đánh giá sản phẩm</text>
+  </g>
+
+  <!-- Legend -->
+  <g transform="translate(260, 808)" font-size="11.5" fill="#334155">
+    <rect x="0" y="-11" width="14" height="14" rx="7" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.3"/>
+    <text x="20" y="0">Chức năng Khách vãng lai</text>
+    <rect x="180" y="-11" width="14" height="14" rx="7" fill="#ecfdf5" stroke="#047857" stroke-width="1.3"/>
+    <text x="200" y="0">Chức năng Khách hàng</text>
+    <rect x="355" y="-11" width="14" height="14" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/>
+    <text x="375" y="0">Dùng chung (Xác thực)</text>
+    <rect x="525" y="-11" width="14" height="14" rx="7" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.3"/>
+    <text x="545" y="0">Chức năng Quản trị (Admin)</text>
+  </g>
+</svg>
+

@@ -1,0 +1,319 @@
+{
+  "name": "WF01 - Jira Issue Synchronization",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1,5"
+            }
+          ]
+        }
+      },
+      "id": "wf01-schedule-trigger",
+      "name": "Schedule - Mon & Fri 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "wf01-manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sync_State"
+        },
+        "returnAll": true
+      },
+      "id": "wf01-read-sync-state",
+      "name": "Data Table - Read Sync_State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "alwaysOutputData": true,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r && Object.keys(r).length > 0);\nconst stateRow = rows.find((r) => r.Workflow_Key === 'WF01');\nconst lastSyncIso = stateRow?.Last_Successful_Sync || '';\n\nconst VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;\nconst pad2 = (n) => String(n).padStart(2, '0');\n\nfunction buildIncrementalJql(projectKey, lastSync, overlapMinutes = 10) {\n  if (!lastSync || !String(lastSync).trim()) {\n    return `project = ${projectKey} ORDER BY updated ASC`;\n  }\n  const parsed = new Date(lastSync);\n  if (Number.isNaN(parsed.getTime())) {\n    return `project = ${projectKey} ORDER BY updated ASC`;\n  }\n  const adjusted = new Date(parsed.getTime() - overlapMinutes * 60 * 1000);\n  const vn = new Date(adjusted.getTime() + VIETNAM_OFFSET_MS);\n  const formatted = `${vn.getUTCFullYear()}-${pad2(vn.getUTCMonth() + 1)}-${pad2(vn.getUTCDate())} ${pad2(vn.getUTCHours())}:${pad2(vn.getUTCMinutes())}`;\n  return `project = ${projectKey} AND updated >= \"${formatted}\" ORDER BY updated ASC`;\n}\n\nconst jql = buildIncrementalJql('SCRUM', lastSyncIso, 10);\nconst requestBody = {\n  jql,\n  maxResults: 100,\n  fields: [\n    'summary',\n    'issuetype',\n    'status',\n    'assignee',\n    'labels',\n    'priority',\n    'duedate',\n    'parent',\n    'created',\n    'updated',\n    'customfield_10020'\n  ]\n};\n\nreturn [{ json: { jql, requestBody } }];"
+      },
+      "id": "wf01-build-jql",
+      "name": "Code - Build JQL & Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://quanlyduan01.atlassian.net/rest/api/3/search/jql",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {}
+      },
+      "id": "wf01-jira-search",
+      "name": "HTTP Request - Jira Search JQL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const resp = $input.first()?.json || {};\nconst issues = Array.isArray(resp.issues) ? resp.issues : [];\n\nconst vnOffsetMs = 7 * 60 * 60 * 1000;\nconst syncedAt = new Date(Date.now() + vnOffsetMs).toISOString().replace('Z', '+07:00');\n\nfunction pickSprint(sprintField) {\n  if (!Array.isArray(sprintField) || sprintField.length === 0) return { id: '', name: '' };\n  const active = sprintField.find((s) => s && String(s.state).toLowerCase() === 'active');\n  const chosen = active || sprintField[sprintField.length - 1];\n  return {\n    id: chosen && chosen.id != null ? String(chosen.id) : '',\n    name: chosen && chosen.name ? String(chosen.name) : ''\n  };\n}\n\nconst normalized = [];\nfor (const raw of issues) {\n  if (!raw || !raw.key || !String(raw.key).trim()) continue;\n  const f = raw.fields || {};\n  const summary = f.summary ? String(f.summary).trim() : '';\n  if (!summary) continue;\n  const sprint = pickSprint(f.customfield_10020 || f.sprint);\n  const labels = Array.isArray(f.labels) ? f.labels.map((l) => String(l).trim()).filter(Boolean).join(',') : '';\n\n  normalized.push({\n    json: {\n      Issue_Key: String(raw.key).trim(),\n      Summary: summary,\n      Issue_Type: f.issuetype?.name || '',\n      Status: f.status?.name || '',\n      Status_Category: f.status?.statusCategory?.name || '',\n      Assignee_ID: f.assignee?.accountId || '',\n      Assignee_Name: f.assignee?.displayName || '',\n      Labels: labels,\n      Priority: f.priority?.name || '',\n      Due_Date: f.duedate || '',\n      Sprint_ID: sprint.id,\n      Sprint_Name: sprint.name,\n      Parent_Key: f.parent?.key || '',\n      Created_At: f.created || '',\n      Updated_At: f.updated || '',\n      Synced_At: syncedAt\n    }\n  });\n}\n\nreturn normalized;"
+      },
+      "id": "wf01-normalize-issues",
+      "name": "Code - Normalize Issues",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Project_Issues"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "Issue_Key",
+              "condition": "eq",
+              "keyValue": "={{ $json.Issue_Key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf01-upsert-issues",
+      "name": "Data Table - Upsert Project_Issues",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1460,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-next-token",
+              "leftValue": "={{ $json.isLast === false && Boolean($json.nextPageToken) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "wf01-if-more-pages",
+      "name": "IF - Has Next Page",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const resp = $input.first()?.json || {};\nconst prev = $('Code - Build JQL & Request').first().json;\nconst nextBody = {\n  ...prev.requestBody,\n  nextPageToken: resp.nextPageToken\n};\nreturn [{ json: { jql: prev.jql, requestBody: nextBody } }];"
+      },
+      "id": "wf01-next-page-request",
+      "name": "Code - Next Page Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const vnOffsetMs = 7 * 60 * 60 * 1000;\nconst nowIso = new Date().toISOString();\nconst nowVn = new Date(Date.now() + vnOffsetMs).toISOString().replace('Z', '+07:00');\n\nreturn [\n  {\n    json: {\n      Workflow_Key: 'WF01',\n      Last_Successful_Sync: nowIso,\n      Last_Run_Status: 'SUCCESS',\n      Updated_At: nowVn\n    }\n  }\n];"
+      },
+      "id": "wf01-prepare-sync-state",
+      "name": "Code - Prepare Sync_State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sync_State"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "Workflow_Key",
+              "condition": "eq",
+              "keyValue": "={{ $json.Workflow_Key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "wf01-upsert-sync-state",
+      "name": "Data Table - Upsert Sync_State",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1720,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule - Mon & Fri 08:00": {
+      "main": [
+        [
+          { "node": "Data Table - Read Sync_State", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          { "node": "Data Table - Read Sync_State", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Data Table - Read Sync_State": {
+      "main": [
+        [
+          { "node": "Code - Build JQL & Request", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Build JQL & Request": {
+      "main": [
+        [
+          { "node": "HTTP Request - Jira Search JQL", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "HTTP Request - Jira Search JQL": {
+      "main": [
+        [
+          { "node": "Code - Normalize Issues", "type": "main", "index": 0 },
+          { "node": "IF - Has Next Page", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Normalize Issues": {
+      "main": [
+        [
+          { "node": "Data Table - Upsert Project_Issues", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "IF - Has Next Page": {
+      "main": [
+        [
+          { "node": "Code - Next Page Request", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Code - Prepare Sync_State", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Next Page Request": {
+      "main": [
+        [
+          { "node": "HTTP Request - Jira Search JQL", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Code - Prepare Sync_State": {
+      "main": [
+        [
+          { "node": "Data Table - Upsert Sync_State", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "tags": []
+}
+
