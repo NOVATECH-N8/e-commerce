@@ -75,7 +75,12 @@ const AdminLayout = () => {
         <div>
           {/* Header branding */}
           <div className="mb-8 border-b border-slate-800 pb-5">
-            <Link to="/" className="flex items-center gap-2">
+            <Link to="/" className="flex items-center gap-2.5">
+              <img
+                src="/logo-novatech-icon.svg"
+                alt="NovaTech"
+                className="w-9 h-9 rounded-lg shrink-0"
+              />
               <span className="text-xl font-black text-white font-display">{isCmsPrefix ? 'NovaTech CMS' : 'NovaTech Admin'}</span>
             </Link>
             <div className="flex items-center gap-2 mt-3 bg-slate-800/50 p-2 rounded-xl border border-slate-800">

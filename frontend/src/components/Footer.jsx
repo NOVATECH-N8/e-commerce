@@ -55,11 +55,12 @@ const Footer = () => {
         
         {/* Column 1: Hotline Support */}
         <div className="space-y-3">
-          <div className="flex items-center gap-1.5 mb-2">
-            <div className="w-6 h-6 rounded-[3px] bg-[#d70018] text-white flex items-center justify-center font-bold">
-              <Zap className="w-3.5 h-3.5 fill-white" />
-            </div>
-            <span className="font-black text-[#d70018] text-sm">CELLPHONES</span>
+          <div className="mb-2">
+            <img
+              src="/logo-novatech.svg"
+              alt="NovaTech Logo"
+              className="h-11 w-auto -ml-2"
+            />
           </div>
           <p className="text-slate-500 text-[11px] leading-relaxed">
             Hệ thống bán lẻ điện thoại, máy tính bảng, laptop và phụ kiện công nghệ chính hãng hàng đầu Việt Nam.

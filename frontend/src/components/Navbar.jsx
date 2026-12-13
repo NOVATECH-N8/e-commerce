@@ -172,17 +172,19 @@ const Navbar = () => {
       <div className="bg-[#d70018] text-white shadow-inner">
         <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 sm:gap-3">
           
-          {/* Brand Logo - NovaTech (CellphoneS Style) */}
-          <Link to="/" className="flex items-center gap-2 shrink-0 group">
-            <div className="w-9 h-9 rounded bg-white text-[#d70018] flex items-center justify-center font-black text-lg shadow-sm group-hover:scale-105 transition-all">
-              <Zap className="w-5 h-5 fill-[#d70018] text-[#d70018]" />
-            </div>
+          {/* Brand Logo - NovaTech */}
+          <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
+            <img
+              src="/logo-novatech-icon.svg"
+              alt="NovaTech Logo"
+              className="w-10 h-10 rounded-lg shadow-sm group-hover:scale-105 transition-transform"
+            />
             <div className="flex flex-col leading-tight">
               <span className="font-black text-lg sm:text-2xl tracking-tight text-white uppercase font-display">
-                Nova<span className="text-amber-300">Tech</span>
+                Nova<span className="font-light text-red-100">Tech</span>
               </span>
               <span className="text-[8.5px] font-bold text-red-100 tracking-wider hidden sm:block uppercase">
-                Hệ Thống Bán Lẻ Công Nghệ
+                Next-Gen Tech Store
               </span>
             </div>
           </Link>
